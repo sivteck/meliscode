@@ -16,11 +16,6 @@ import {
   secretSettingsFields,
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
-import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
-import { cursorClient } from "@t3tools/provider-cursor/client";
-import { kiroClient } from "@t3tools/provider-kiro/client";
-import { museClient } from "@t3tools/provider-muse/client";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import {
   readSecretFieldValues,
@@ -35,10 +30,7 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
-    (definition) =>
-      [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
-  ),
+  [piClient.driverKind, secretSettingsFields(piClient.settingsSchema)],
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
@@ -296,9 +288,7 @@ const destination = (url: unknown) => {
 };
 
 /** Per provider driver, the config field holding a secret and the one naming where it is sent. */
-const providerSecretDestinations = new Map<string, readonly [secret: string, url: string]>([
-  [openCodeClient.driverKind, ["serverPassword", "serverUrl"]],
-]);
+const providerSecretDestinations = new Map<string, readonly [secret: string, url: string]>();
 
 /**
  * `next` with a kept secret cleared when the address it is sent to changed: a saved secret goes

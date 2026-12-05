@@ -33,12 +33,6 @@ export async function runCliCommand() {
     if (mode !== "discover" && mode !== "model") throw new Error("Unknown speech worker mode.");
     const { runNativeSpeechWorker } = await import("./speech/native.ts");
     await runNativeSpeechWorker(mode, process.argv[4]);
-  } else if (command === "__cursor-sdk-worker") {
-    const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
-      import("@effect/platform-node/NodeServices"),
-      import("@t3tools/provider-cursor/server/worker"),
-    ]);
-    await runCursorSdkWorker(NodeServices.layer);
   } else if (process.argv.length === 3 && (command === "--version" || command === "-v")) {
     // SSH setup probes the installed version; a bare command renders Effect's own version output.
     const [NodeRuntime, NodeServices, Effect, { Command }, packageJson] = await Promise.all([
