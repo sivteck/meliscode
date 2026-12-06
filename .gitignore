@@ -4,7 +4,9 @@ node_modules
 .DS_Store
 *.log
 *.tsbuildinfo
+/dist/
 apps/*/dist
+/dist/
 apps/*/dist-exe
 infra/*/dist
 .astro

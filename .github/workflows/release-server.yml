@@ -1,0 +1,43 @@
+name: Release Server
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Vite+
+        run: npm install -g vite-plus
+
+      - name: Install dependencies
+        run: vp i --frozen-lockfile
+
+      - name: Build server + web UI
+        run: vp run build:server
+
+      - name: Package portable server archive
+        env:
+          MELISCODE_VERSION: ${{ github.ref_name }}
+        run: vp run dist:server
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          generate_release_notes: true
+          files: |
+            dist/meliscode-server.tar.gz
+            dist/meliscode-server.tar.gz.sha256

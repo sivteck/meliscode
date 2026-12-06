@@ -13,6 +13,8 @@
     "start:desktop": "vp run --filter @t3tools/desktop start",
     "licenses:sync": "node scripts/sync-third-party-license-notices.ts",
     "build": "vp run --filter './apps/*' build",
+    "build:server": "vp run --filter t3 build",
+    "dist:server": "node scripts/package-server-release.mjs",
     "build:desktop": "vp run --filter @t3tools/desktop --filter t3 build",
     "build:desktop:bundle": "vp run --filter @t3tools/desktop build:bundle",
     "typecheck": "vp run -r --cache --concurrency-limit 4 typecheck",
