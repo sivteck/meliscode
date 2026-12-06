@@ -60,7 +60,6 @@ import {
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
-import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
 import {
@@ -505,11 +504,8 @@ const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServ
 export const readServerSettingsFromDisk = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
-  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  return managed.applyLocks(
-    Option.isNone(raw) ? managed.defaults : decodeSettingsFile(raw.value, managed).settings,
-  );
+  return Option.isNone(raw) ? DEFAULT_SERVER_SETTINGS : decodeSettingsFile(raw.value).settings;
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFromDisk"));
 const LegacyProviderSettingsJson = fromLenientJson(
   Schema.Struct({
@@ -611,15 +607,12 @@ function readInstanceBinaryPaths(file: unknown): unknown {
  * A settings file as the server reads it: its settings, or the defaults when the file or its
  * legacy fields are rejected, with the cause. Pure, so the CLI reads files as the server does.
  */
-function decodeSettingsFile(
-  raw: string,
-  managed: ManagedPolicy.ManagedPolicy["Service"]["settings"],
-) {
+function decodeSettingsFile(raw: string) {
   const parsed = decodeSettingsFileJsonExit(raw);
   const decoded = Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        readInstanceBinaryPaths(readMcpServerSnippets(parsed.value)),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
@@ -632,7 +625,7 @@ function decodeSettingsFile(
       ? decoded.value
       : // The file may hold choices we can no longer read, so opt-in behaviour stays off.
         {
-          ...managed.defaults,
+          ...DEFAULT_SERVER_SETTINGS,
           continueThreadsAfterServerUpdate: false,
           usageHistoryRetentionDays: "unlimited",
           requireConnectDeviceApproval: true,
@@ -930,17 +923,8 @@ const make = Effect.gen(function* () {
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const sql = yield* SqlClient.SqlClient;
-  const {
-    settings: managed,
-    providers: managedProviders,
-    summary: managedPolicy,
-  } = yield* ManagedPolicy.ManagedPolicy;
-  // Locks are laid over every settings value that leaves this service, never persisted.
-  const toEffective = (settings: ServerSettings) =>
-    resolveTextGenerationProvider(
-      managedProviders.applyLimits(managed.applyLocks(settings)),
-      managedProviders.isDriverAllowed,
-    );
+  const managedPolicy: ManagedPolicySummary | undefined = undefined;
+  const toEffective = (settings: ServerSettings) => resolveTextGenerationProvider(settings);
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
   const changesPubSub = yield* PubSub.unbounded<ServerSettings>();
@@ -974,23 +958,10 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  // The file before this write, parsed; only read when policy defaults need it.
-  const readStoredSettings = Effect.gen(function* () {
-    if (!(yield* readConfigExists)) return undefined;
-    const parsed = decodeSettingsFileJsonExit(yield* readRawConfig);
-    return Exit.isSuccess(parsed) ? parsed.value : undefined;
-  });
-
   const writeSettingsAtomically = Effect.fnUntraced(
     function* (settings: ServerSettings) {
-      const stripped = stripDefaultServerSettings(settings, managed.defaults) ?? {};
-      const sparseSettingsJson = yield* encodeServerSettingsJson(
-        managed.keepStored === undefined
-          ? stripped
-          : managed.keepStored(stripped, settings, yield* readStoredSettings, (key) =>
-              ATOMIC_SETTINGS_KEYS.has(key),
-            ),
-      );
+      const stripped = stripDefaultServerSettings(settings, DEFAULT_SERVER_SETTINGS) ?? {};
+      const sparseSettingsJson = yield* encodeServerSettingsJson(stripped);
 
       return yield* writeFileStringAtomically({
         filePath: settingsPath,
@@ -1058,13 +1029,13 @@ const make = Effect.gen(function* () {
   );
 
   const loadSettingsFromDisk = Effect.gen(function* () {
-    let settings = managed.defaults;
+    let settings = DEFAULT_SERVER_SETTINGS;
     let legacyProviders: Readonly<Record<string, unknown>> | undefined;
     let legacySourceControl: Parameters<typeof migrateLegacySourceControlSettings>[1] = {};
     let parseFailure = Option.none<unknown>();
 
     if (yield* readConfigExists) {
-      const file = decodeSettingsFile(yield* readRawConfig, managed);
+      const file = decodeSettingsFile(yield* readRawConfig);
       if (file.legacy !== undefined) {
         legacyProviders = file.legacy.providers;
         legacySourceControl = { bitbucket: file.legacy.bitbucket, github: file.legacy.github };
@@ -1511,38 +1482,10 @@ const make = Effect.gen(function* () {
             withEchoedSecretReferences(current, yield* update(current)),
           ),
         );
-        // Vet before secrets: a variable the policy hides from clients is not one they removed.
-        const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
-        if (vetted._tag === "Locked") {
-          return yield* new ServerSettingsError({
-            settingsPath,
-            operation: "write-managed-setting",
-            managedSetting: vetted.path,
-            managedBy: managedPolicy?.organization,
-          });
-        }
-        const vettedProviders = managedProviders.vetWrite(current, vetted.settings);
-        if (vettedProviders._tag === "Locked") {
-          return yield* new ServerSettingsError({
-            settingsPath,
-            operation: "write-managed-setting",
-            managedSetting: vettedProviders.path,
-            managedBy: managedPolicy?.organization,
-          });
-        }
-        if (vettedProviders._tag === "Disallowed") {
-          return yield* new ServerSettingsError({
-            settingsPath,
-            operation: "use-disallowed-provider",
-            providerInstanceId: vettedProviders.instanceId,
-            providerLabel: vettedProviders.label,
-            managedBy: managedPolicy?.organization,
-          });
-        }
-        // After vetting, which can keep stored variables a policy hides from clients.
+        const normalized = yield* normalizeServerSettings(updated);
         const persisted = yield* persistSettingsSecrets(
           current,
-          withoutRemovedSecretProviderReferences(current, vettedProviders.settings),
+          withoutRemovedSecretProviderReferences(current, normalized),
         );
         const next = yield* normalizeServerSettings(persisted.settings);
         const resolved = yield* Effect.uninterruptibleMask(() =>

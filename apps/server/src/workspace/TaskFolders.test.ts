@@ -1,11 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  type ManagedPolicyDocument,
-  type ProjectTrackedFolder,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type ProjectTrackedFolder, ThreadId } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -30,8 +26,8 @@ import {
 
 const threadId = ThreadId.make("thread:task-folders");
 
-const layerFor = (state: TaskFoldersTestState, policy?: ManagedPolicyDocument) =>
-  layerTaskFoldersWithGit(state, policy).pipe(
+const layerFor = (state: TaskFoldersTestState) =>
+  layerTaskFoldersWithGit(state).pipe(
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
         Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-task-folders-" })),
@@ -97,10 +93,9 @@ const withState = <A, E>(
   test: (
     state: TaskFoldersTestState,
   ) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof layerFor>> | Scope.Scope>,
-  policy?: ManagedPolicyDocument,
 ) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
-  return test(state).pipe(Effect.provide(layerFor(state, policy)), Effect.scoped);
+  return test(state).pipe(Effect.provide(layerFor(state)), Effect.scoped);
 };
 
 it.live("lays a plain wrapper out as links around its repositories' worktrees", () =>
@@ -1164,28 +1159,4 @@ it.live(
         assert.isFalse(yield* ran("remove-1"));
       }),
     ),
-);
-
-it.live("leaves an approved layout command unrun when policy turns layout commands off", () =>
-  withState(
-    (state) =>
-      Effect.gen(function* () {
-        const { project, ran, writeLayout, createFor } = yield* layoutProject;
-        yield* writeLayout("create-1", "remove-1");
-        state.workspaceRoot = project;
-        yield* approveLayoutCommands;
-
-        const refused = yield* createFor("one").pipe(Effect.flip);
-        assert.include(
-          refused.detail,
-          "Example Corp's policy does not allow project worktree layout commands.",
-        );
-        assert.isFalse(yield* ran("create-1"));
-      }),
-    {
-      schemaVersion: 1,
-      organization: "Example Corp",
-      limits: { worktreeLayoutCommands: false },
-    },
-  ),
 );
