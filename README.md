@@ -2,19 +2,22 @@
 
 > **Melis** (*மெலிஸ்*) — Tamil for **"Lean"**
 
-A stripped, minimalistic fork of [T3 Code](https://github.com/pingdotgg/t3code), focused on fast local and LAN/WireGuard coding-agent workflows with **Pi** and **Antigravity**.
+A stripped, minimalistic fork of [T3 Code](https://github.com/pingdotgg/t3code), focused on fast local and LAN/WireGuard coding-agent workflows with **Pi**, **Antigravity**, and **Plan / Code Council**.
+
+Website: [sivteck.github.io/meliscode](https://sivteck.github.io/meliscode/) &middot; Releases: [github.com/sivteck/meliscode/releases](https://github.com/sivteck/meliscode/releases)
 
 ---
 
-## Quick Install (Server + Web UI)
+## Quick Install
 
-Works on **Debian, Ubuntu, Arch Linux, Alpine, and macOS** (requires Node.js 22+):
+- **macOS `arm64` & Linux `amd64` (Debian, Ubuntu, Arch):** installs a standalone native binary — **no Node.js required**.
+- **Alpine (musl) & other platforms:** falls back to the portable pure-JS server archive (requires Node.js 22+).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
 ```
 
-Then start MelisCode (default port **`3772`**):
+Start MelisCode (default port **`3772`**):
 
 ```sh
 meliscode
@@ -33,6 +36,15 @@ Environment overrides (see [.env.example](.env.example)):
 
 ---
 
+## Council (Multi-Model Send)
+
+MelisCode supports running multiple models in parallel from any new draft thread—select 2+ models in the composer's Model Picker and toggle between:
+
+- **Plan Council (shared workspace, no worktrees):** runs every selected model read-only (`interactionMode: "plan"`) against your project directory. Works in any folder (Git or non-Git) with zero worktrees created—ideal for architecture, debugging, and code review.
+- **Code Council (isolated Git worktrees):** spawns one coding thread + one isolated Git worktree per selected model so agents can implement in parallel without file conflicts. Deleting a thread cleans up its worktree.
+
+---
+
 ## Differences from T3 Code
 
 | Area                   | T3 Code (Upstream)                                                              | MelisCode                                                                                             |
@@ -44,7 +56,7 @@ Environment overrides (see [.env.example](.env.example)):
 | **Tools & Extensions** | Built-in T3 MCP, integrated terminal, open in VS Code / SSH                     | Removed (Files viewer and local Git diff review kept)                                                 |
 | **Telemetry**          | Product analytics, OTLP trace proxy, browser tracing                            | Completely removed                                                                                    |
 | **Default Port**       | `3773`                                                                          | **`3772`** (can run alongside T3 Code without port conflicts)                                         |
-| **Platforms**          | Web, macOS/Windows/Linux desktop, iOS & Android mobile                          | **macOS** desktop app + Linux server (**Debian, Ubuntu, Arch Linux, Alpine**) with bundled web UI     |
+| **Platforms**          | Web, macOS/Windows/Linux desktop, iOS & Android mobile                          | **macOS** & Linux (**Debian, Ubuntu, Arch Linux, Alpine**) standalone server + bundled web UI         |
 | **Config & State**     | `~/.t3` (`T3CODE_HOME`)                                                         | Isolated in **`~/.meliscode`** (override with `MELISCODE_HOME`); never reads or writes `~/.t3`        |
 | **Branding**           | T3 Code UI, prompts, client identifiers, and icons                              | Rebranded to **MelisCode** with custom logo, favicons, and app icons                                  |
 
@@ -55,21 +67,21 @@ Environment overrides (see [.env.example](.env.example)):
 - **Networking & Cloud:** T3 Connect, relay, Tailscale integration, and preview tunnels
 - **Forges & MCP:** GitHub/forge integrations, pull request/issue tracking, and T3 Code MCP
 - **Telemetry:** All analytics, diagnostics export, OTLP traces proxy, and client tracing
-- **Other Clients & Bloat:** Mobile apps, marketing site, non-English translation catalogs, vendored `.repos/`, and upstream e2e scenarios
+- **Other Clients & Bloat:** Mobile apps, non-English translation catalogs, vendored `.repos/`, and upstream e2e scenarios
 
 ### What Was Kept & Added
 
 - **Pi** (native RPC) and **Antigravity** (ACP) with sign-in, token limits, and usage tracking
+- **Council** (multi-model send) in **Plan** mode (shared workspace, no worktrees) and **Code** mode (isolated Git worktrees)
 - **Sidechat** with adding responses back to the main thread
 - **Context Handoff** between threads
-- **Council** (multi-model send) in **Plan** mode (read-only, shared workspace, no worktrees) or **Code** mode (isolated Git worktree per model)
 - Local **Git Diffs** & **Files** viewer, plus **Copy Git Patch** and **Download `.patch`**
 - **LAN / WireGuard** remote environments (`Settings → Environments`)
 - Separate **`~/.meliscode`** config/database directory (`MELISCODE_HOME`) and default port **`3772`**
 
 ---
 
-## Development & Building
+## Local Development & Building
 
 ```bash
 # Install dependencies
@@ -81,11 +93,14 @@ vp run dev
 # Build server + bundled web UI only (no desktop app)
 vp run build:server
 
-# Package portable server release archive (dist/meliscode-server.tar.gz)
+# Package portable pure-JS server archive (dist/meliscode-server.tar.gz)
 vp run dist:server
 
-# Build everything (web, server, macOS desktop)
-vp run build
+# Cross-build standalone native archives locally (macOS arm64 + Linux amd64)
+PATH="$PWD/node_modules/.bin:$PATH" node apps/server/scripts/cli.ts build-exe --target darwin-arm64
+PATH="$PWD/node_modules/.bin:$PATH" node scripts/build-cli-archive.ts --platform mac --arch arm64 --version 0.1.0 --output-dir dist
+PATH="$PWD/node_modules/.bin:$PATH" node apps/server/scripts/cli.ts build-exe --target linux-x64
+PATH="$PWD/node_modules/.bin:$PATH" node scripts/build-cli-archive.ts --platform linux --arch x64 --version 0.1.0 --output-dir dist
 ```
 
 ---
