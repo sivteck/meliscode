@@ -189,9 +189,6 @@ settings:
 
 catalogs:
   default:
-    '@effect/graphql-generator':
-      specifier: 4.2.0
-      version: 4.2.0
     '@effect/openapi-generator':
       specifier: 4.2.0
       version: 4.2.0
@@ -285,7 +282,6 @@ overrides:
   micromark-extension-llm-math: 3.1.0
   micromark: 4.0.2
   mdast-util-to-hast: 13.2.1
-  '@ff-labs/fff-node': 0.11.0
   '@legendapp/list': 3.9.0
   '@pierre/diffs': 1.7.0-beta.4
   dbus-next: 0.10.2
@@ -346,7 +342,6 @@ pnpmfileChecksum: sha256-G0L7+qfid3Wo9BlLIlMyF/+fqBnAnqHKSe0HlWAtlg8=
 patchedDependencies:
   '@effect/platform-node-shared@4.2.0': 393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
-  '@ff-labs/fff-node@0.11.0': 93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252
   '@legendapp/list@3.9.0': c25646442029896901845e418ade4eaebb33cc101dc3bb4a38201f6923cf5e67
   '@pierre/diffs@1.7.0-beta.4': 4a3b0ade235b33e36d889a3839aa1e844b443e9e3f4b51aa585d4b9824460f30
   '@vitest/browser@5.1.1': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
@@ -478,9 +473,6 @@ importers:
       '@effect/platform-node-shared':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987)(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(utf-8-validate@6.0.6)
-      '@ff-labs/fff-node':
-        specifier: 0.11.0
-        version: 0.11.0(patch_hash=93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252)
       '@t3tools/provider-acp':
         specifier: workspace:*
         version: link:../../packages/provider-acp
@@ -508,9 +500,6 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
-      ffi-rs:
-        specifier: 1.3.2
-        version: 1.3.2
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -545,9 +534,6 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
-      '@effect/graphql-generator':
-        specifier: 'catalog:'
-        version: 4.2.0(@effect/platform-node@4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6))(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@astrojs/compiler-rs@0.5.1)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(unrun@0.2.39)(utf-8-validate@6.0.6)(yaml@2.9.0)
@@ -581,9 +567,6 @@ importers:
       effect-acp:
         specifier: workspace:*
         version: link:../../packages/effect-acp
-      graphql:
-        specifier: 16.14.1
-        version: 16.14.1
       vite-plus:
         specifier: 1.8.0
         version: 1.8.0(@astrojs/compiler-rs@0.5.1)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.28(typescript@6.0.3))(bufferutil@4.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(unrun@0.2.39)(utf-8-validate@6.0.6)(yaml@2.9.0)
@@ -2066,13 +2049,6 @@ packages:
       react: '>=19.0.0 <20.0.0'
       scheduler: '>=0.25.0 <0.29.0'
 
-  '@effect/graphql-generator@4.2.0':
-    resolution: {integrity: sha512-K371cdfQDD2JreLSs5erKVHcCs06H51QM8nq/BhJ2Yiw3e2NHNbsJKL3GxH1XDN8F17qQ/2mrnQcHDatL3/23A==}
-    hasBin: true
-    peerDependencies:
-      '@effect/platform-node': 4.2.0
-      effect: 4.2.0
-
   '@effect/openapi-generator@4.2.0':
     resolution: {integrity: sha512-HIfEXO/LKM/dUR3Vlmr8XpumQLFbUkTyrzNdhgl+LPxvoZn73OSpWQPHRHmeq5MILmuy8+2KfHx7bzwaUIjvYg==}
     hasBin: true
@@ -2401,61 +2377,6 @@ packages:
 
   '@exodus/schemasafe@1.3.0':
     resolution: {integrity: sha512-5Aap/GaRupgNx/feGBwLLTVv8OQFfv3pq2lPRzPg9R+IOBnDgghTGW7l7EuVXOvg5cc/xSAlRW8rBrjIC3Nvqw==}
-
-  '@ff-labs/fff-bin-android-arm64@0.11.0':
-    resolution: {integrity: sha512-7CmURAtJg1xCETKE8d46CUpeql9tpdsdbyoNCrNRkH+t608jMy+mLQxmyw7cBDOI0ljg5BaffxGZfOS2E6kasA==}
-    cpu: [arm64]
-    os: [android]
-
-  '@ff-labs/fff-bin-darwin-arm64@0.11.0':
-    resolution: {integrity: sha512-C2VLBldxqNhTMtp1/NXULdEWpqfUKugP9E8BOMUDPw5qZH/YGC0tZQmeOlQUYOSScFQOiXZLJGXJMp3Uk+FGxg==}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@ff-labs/fff-bin-darwin-x64@0.11.0':
-    resolution: {integrity: sha512-DOnG46YoSOR8SxNVMMe+xhPS2JjFUigMS2r0M4oCGfHDaWVY2mnYK/g1YxrAeJS3cRGO5N8Aj4RP1zq5Z2f6jQ==}
-    cpu: [x64]
-    os: [darwin]
-
-  '@ff-labs/fff-bin-linux-arm64-gnu@0.11.0':
-    resolution: {integrity: sha512-wOTyNzovqN1+Kg3kPqfKqZ2+A262Um4bHrEIeAwKU9R7YoyMXI9oo6DTbEl2ullF3G01FaBt/PPHOZYi1q8ubw==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@ff-labs/fff-bin-linux-arm64-musl@0.11.0':
-    resolution: {integrity: sha512-dtVOgT/mKN4VTqOh4i3AWjc3Kd9uDX9xz9YsiPs33lNXpEi/x68qynuaqb7JM7x/eD/nYrsJRsb5ivtH1D6nrQ==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@ff-labs/fff-bin-linux-x64-gnu@0.11.0':
-    resolution: {integrity: sha512-MJ1AJz9c5kxdTiIhmlEwA+hw57vBDoa+VQSr4F+1inaEiFDtem7EnXE1P8Bdhf4okGM557mCXgRrvCt4kM5pSg==}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@ff-labs/fff-bin-linux-x64-musl@0.11.0':
-    resolution: {integrity: sha512-UjqEBtZphjH6MTK18kTlA+5ccUAu3PBATerAKh9otEWbLCwqpFV0ke8LON2+UavaO5+VhBUCk7Zi97AOQhn/9Q==}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@ff-labs/fff-bin-win32-arm64@0.11.0':
-    resolution: {integrity: sha512-IF54PgYYi+AsCGseNG5kYpMqkwTmp/9bB8zvndp6tXZp4xLQ4G6x/NgHgM4vyK85Sv3FWr6Sf4OZQhP4mSSipA==}
-    cpu: [arm64]
-    os: [win32]
-
-  '@ff-labs/fff-bin-win32-x64@0.11.0':
-    resolution: {integrity: sha512-NFnFcueeRZ+QHvBg/k3KhduH20zFRCGqPHqjslk/3H0CHOMyP5AMTbscNwn5TZUhMutIRCfFzVI7mm+oU8jvCQ==}
-    cpu: [x64]
-    os: [win32]
-
-  '@ff-labs/fff-node@0.11.0':
-    resolution: {integrity: sha512-/7fX4kgy28pFZghxuXCAcIPQKb2+VqVirpFcDqMKgrFLTz56tVzHjOkFSdKGq7fa6wRb6eS5Dg9SaX1qyCcKxQ==}
-    engines: {node: '>=18.0.0'}
-    cpu: [x64, arm64]
-    os: [darwin, linux, win32, android]
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -6383,10 +6304,6 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  graphql@16.14.1:
-    resolution: {integrity: sha512-cQOsSMS/IrDz82PVyRDvf/Q1F/bRbBVjJlh+xYOkI1qw2bWRvWGiWc+m2O0d6l4Bt1fyY+8kzJ8JFWGJqNeDBg==}
-    engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
-
   gt-i18n@2.0.0-samsara.15:
     resolution: {integrity: sha512-9BoGD48bw0lYpgvAZ4M23hbtG14gOU58ElhPQwHV+GKib/Sg0f8v5KP2KQw7iNTghatwWi0Akk8Id9nEkfNUWw==}
 
@@ -9677,11 +9594,6 @@ snapshots:
       react: 19.3.0
       scheduler: 0.28.0
 
-  '@effect/graphql-generator@4.2.0(@effect/platform-node@4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6))(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))':
-    dependencies:
-      '@effect/platform-node': 4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6)
-      effect: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
-
   '@effect/openapi-generator@4.2.0(@effect/platform-node@4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6))(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(encoding@0.1.13)':
     dependencies:
       '@effect/platform-node': 4.2.0(bufferutil@4.1.0)(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)(utf-8-validate@6.0.6)
@@ -10038,47 +9950,6 @@ snapshots:
       '@noble/hashes': 1.8.0
 
   '@exodus/schemasafe@1.3.0': {}
-
-  '@ff-labs/fff-bin-android-arm64@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-darwin-arm64@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-darwin-x64@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-linux-arm64-gnu@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-linux-arm64-musl@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-linux-x64-gnu@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-linux-x64-musl@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-win32-arm64@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-bin-win32-x64@0.11.0':
-    optional: true
-
-  '@ff-labs/fff-node@0.11.0(patch_hash=93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252)':
-    dependencies:
-      ffi-rs: 1.3.2
-    optionalDependencies:
-      '@ff-labs/fff-bin-android-arm64': 0.11.0
-      '@ff-labs/fff-bin-darwin-arm64': 0.11.0
-      '@ff-labs/fff-bin-darwin-x64': 0.11.0
-      '@ff-labs/fff-bin-linux-arm64-gnu': 0.11.0
-      '@ff-labs/fff-bin-linux-arm64-musl': 0.11.0
-      '@ff-labs/fff-bin-linux-x64-gnu': 0.11.0
-      '@ff-labs/fff-bin-linux-x64-musl': 0.11.0
-      '@ff-labs/fff-bin-win32-arm64': 0.11.0
-      '@ff-labs/fff-bin-win32-x64': 0.11.0
 
   '@floating-ui/core@1.8.0':
     dependencies:
@@ -13586,8 +13457,6 @@ snapshots:
       responselike: 2.0.1
 
   graceful-fs@4.2.11: {}
-
-  graphql@16.14.1: {}
 
   gt-i18n@2.0.0-samsara.15(typescript@6.0.3):
     dependencies:
