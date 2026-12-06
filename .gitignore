@@ -5,8 +5,10 @@ node_modules
 *.log
 *.tsbuildinfo
 /dist/
+/release-cli/
 apps/*/dist
 /dist/
+/release-cli/
 apps/*/dist-exe
 infra/*/dist
 .astro

@@ -1,17 +1,25 @@
 #!/bin/sh
-# Installs the MelisCode server + web UI from GitHub Releases.
-# Works on Debian, Ubuntu, Arch Linux, Alpine, and macOS (requires Node.js 22+).
+# Installs MelisCode from GitHub Releases.
+# Uses standalone native binaries on macOS arm64 and Linux x64 (glibc) — no Node required.
+# Falls back to the pure-JS server archive (requires Node.js 22+) on Alpine / other platforms.
 #
 #   curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
 #
 # Environment:
-#   MELISCODE_VERSION          exact release tag to install (default: latest)
+#   MELISCODE_VERSION          exact release tag to install (default: v0.1.0)
 #   MELISCODE_HOME             MelisCode data directory (default: ~/.meliscode)
 #   MELISCODE_INSTALL_BIN_DIR  where the `meliscode` command goes (default: ~/.local/bin)
 set -eu
 
 repo="sivteck/meliscode"
-archive="meliscode-server.tar.gz"
+default_version="v0.1.0"
+tag="${MELISCODE_VERSION:-$default_version}"
+case "$tag" in
+  v*) ;;
+  *) tag="v$tag" ;;
+esac
+version="${tag#v}"
+base_url="https://github.com/${repo}/releases/download/${tag}"
 meliscode_home="${MELISCODE_HOME:-$HOME/.meliscode}"
 bin_dir="${MELISCODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
 
@@ -46,29 +54,39 @@ sha256_file() {
   fi
 }
 
-need_cmd node
 need_cmd tar
 
-node_major="$(node -p 'process.versions.node.split(".")[0]')"
-if [ "$node_major" -lt 22 ]; then
-  fail "Node.js 22+ is required (found $(node -v))"
+os="$(uname -s)"
+arch="$(uname -m)"
+mode="js"
+archive="meliscode-server.tar.gz"
+stem="meliscode-server"
+
+if [ "$os" = "Darwin" ] && [ "$arch" = "arm64" ]; then
+  mode="native"
+  stem="meliscode-${version}-darwin-arm64"
+  archive="${stem}.tar.gz"
+elif [ "$os" = "Linux" ] && { [ "$arch" = "x86_64" ] || [ "$arch" = "amd64" ]; }; then
+  # Alpine uses musl; use the pure-JS archive on musl hosts.
+  if [ ! -f /etc/alpine-release ]; then
+    mode="native"
+    stem="meliscode-${version}-linux-x64"
+    archive="${stem}.tar.gz"
+  fi
 fi
 
-if [ -n "${MELISCODE_VERSION:-}" ]; then
-  case "$MELISCODE_VERSION" in
-    v*) tag="$MELISCODE_VERSION" ;;
-    *) tag="v$MELISCODE_VERSION" ;;
-  esac
-  base_url="https://github.com/${repo}/releases/download/${tag}"
-else
-  tag="latest"
-  base_url="https://github.com/${repo}/releases/latest/download"
+if [ "$mode" = "js" ]; then
+  need_cmd node
+  node_major="$(node -p 'process.versions.node.split(".")[0]')"
+  if [ "$node_major" -lt 22 ]; then
+    fail "Node.js 22+ is required for pure-JS install (found $(node -v))"
+  fi
 fi
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT INT TERM
 
-printf 'Installing MelisCode (%s)...\n' "$tag"
+printf 'Installing MelisCode %s (%s)...\n' "$tag" "$archive"
 download "${base_url}/${archive}" "${tmp_dir}/${archive}"
 download "${base_url}/${archive}.sha256" "${tmp_dir}/${archive}.sha256"
 
@@ -82,13 +100,20 @@ runtime_dir="${meliscode_home}/runtime"
 mkdir -p "$runtime_dir" "$bin_dir"
 tar -xzf "${tmp_dir}/${archive}" -C "$tmp_dir"
 rm -rf "${runtime_dir}/current"
-mv "${tmp_dir}/meliscode-server" "${runtime_dir}/current"
+mv "${tmp_dir}/${stem}" "${runtime_dir}/current"
 
 wrapper="${bin_dir}/meliscode"
-cat >"$wrapper" <<EOF
+if [ "$mode" = "native" ]; then
+  cat >"$wrapper" <<EOF
+#!/bin/sh
+exec "${runtime_dir}/current/meliscode" "\$@"
+EOF
+else
+  cat >"$wrapper" <<EOF
 #!/bin/sh
 exec node "${runtime_dir}/current/dist/bin.mjs" "\$@"
 EOF
+fi
 chmod +x "$wrapper"
 
 printf '\nInstalled MelisCode to %s\n' "$wrapper"
