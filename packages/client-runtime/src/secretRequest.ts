@@ -8,7 +8,6 @@ import {
   type ServerConfig,
   type ServerSettings,
 } from "@t3tools/contracts";
-import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mFallback, msg, type Msg } from "gt-i18n";
@@ -184,12 +183,7 @@ export function invalidSecretReferenceText(message: string, resolve: M = mFallba
   const translated = INVALID_REFERENCE_MESSAGES.get(message);
   return translated === undefined ? message : resolve(translated);
 }
-const decodeConfigByKind = new Map(
-  builtInSecretProviderDefinitions.definitions.map((definition) => [
-    definition.kind,
-    Schema.decodeUnknownOption(definition.configSchema),
-  ]),
-);
+const decodeConfigByKind = new Map<string, (input: unknown) => Option.Option<unknown>>();
 
 /** Empty unless the server accepts reference answers; providers this build cannot read are left out. */
 export function secretRequestSources(
@@ -202,33 +196,10 @@ export function secretRequestSources(
 }
 
 export function configuredSecretSources(
-  providers: ServerSettings["secretProviders"],
-  resolve: M = mFallback,
+  _providers: ServerSettings["secretProviders"],
+  _resolve: M = mFallback,
 ): ReadonlyArray<SecretRequestSource> {
-  return (Object.keys(providers) as Array<SecretProviderId>).flatMap((id) => {
-    const provider = providers[id];
-    const definition =
-      provider === undefined ? undefined : builtInSecretProviderDefinitions.find(provider.kind);
-    if (
-      provider === undefined ||
-      definition === undefined ||
-      decodeConfigByKind.get(definition.kind)?.(provider.config)._tag !== "Some"
-    ) {
-      return [];
-    }
-    return [
-      {
-        id,
-        label: provider.label,
-        isReference: definition.isReference,
-        referencePlaceholder: definition.referencePlaceholder,
-        invalidReferenceMessage: invalidSecretReferenceText(
-          definition.invalidReferenceMessage,
-          resolve,
-        ),
-      },
-    ];
-  });
+  return NO_SOURCES;
 }
 
 const decodeSecretReference = Schema.decodeUnknownOption(SecretReference);

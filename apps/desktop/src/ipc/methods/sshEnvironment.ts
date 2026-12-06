@@ -24,8 +24,6 @@ import {
   AuthAccessTokenResult,
   AuthSessionState,
 } from "@t3tools/contracts";
-import { SshHttpBridgeError } from "@t3tools/ssh/errors";
-import { resolveLoopbackSshHttpBaseUrl } from "@t3tools/ssh/tunnel";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Electron from "electron";
@@ -43,7 +41,7 @@ const DesktopSshEnvironmentRequestOperation = Schema.Literals([
 ]);
 type DesktopSshEnvironmentRequestOperation = typeof DesktopSshEnvironmentRequestOperation.Type;
 
-type DesktopSshEnvironmentRequestCause = RemoteEnvironmentAuthError | SshHttpBridgeError;
+type DesktopSshEnvironmentRequestCause = RemoteEnvironmentAuthError;
 
 const isEnvironmentAuthInvalidError = Schema.is(EnvironmentAuthInvalidError);
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
@@ -53,10 +51,9 @@ const isEnvironmentScopeRequiredError = Schema.is(EnvironmentScopeRequiredError)
 const isRemoteEnvironmentAuthUndeclaredStatusError = Schema.is(
   RemoteEnvironmentAuthUndeclaredStatusError,
 );
-const isSshHttpBridgeError = Schema.is(SshHttpBridgeError);
 
 function readSshHttpStatus(cause: DesktopSshEnvironmentRequestCause): number | null {
-  if (isRemoteEnvironmentAuthUndeclaredStatusError(cause) || isSshHttpBridgeError(cause)) {
+  if (isRemoteEnvironmentAuthUndeclaredStatusError(cause)) {
     return cause.status ?? null;
   }
   if (isEnvironmentRequestInvalidError(cause)) {
@@ -98,8 +95,7 @@ const withLoopbackSshApi =
     use: (httpBaseUrl: string) => Effect.Effect<A, RemoteEnvironmentAuthError, R>,
   ) =>
   (httpBaseUrl: string): Effect.Effect<A, DesktopSshEnvironmentRequestError, R> =>
-    resolveLoopbackSshHttpBaseUrl(httpBaseUrl).pipe(
-      Effect.flatMap(use),
+    use(httpBaseUrl).pipe(
       Effect.mapError(
         (cause) =>
           new DesktopSshEnvironmentRequestError({

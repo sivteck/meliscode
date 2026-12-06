@@ -5,7 +5,6 @@ import {
   type SecretProviderId,
   type SecretProviderKind,
 } from "@t3tools/contracts";
-import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
 import { invalidSecretReferenceText } from "@t3tools/client-runtime/secret-request";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { useAtomValue } from "@effect/atom-react";
@@ -243,7 +242,7 @@ export function SecretSourceInput({
   const provider = pendingProvider ?? secret?.provider ?? null;
   const reference = secret !== undefined && secret.provider === provider ? secret.reference : "";
   const providerSource = sources.find((source) => source.id === provider);
-  const definition = providerSource && builtInSecretProviderDefinitions.find(providerSource.kind);
+  void providerSource;
   const label = input["aria-label"] ?? gt`Secret`;
   const source =
     sources.length === 0 && provider === null ? null : (
@@ -285,10 +284,7 @@ export function SecretSourceInput({
                 return;
               }
               const decoded = decodeSecretReference({ provider, reference: next });
-              if (
-                Option.isNone(decoded) ||
-                definition?.isReference(decoded.value.reference) === false
-              ) {
+              if (Option.isNone(decoded)) {
                 setRejectedReference(next);
                 onValidityChange?.(false);
                 return;
@@ -299,7 +295,7 @@ export function SecretSourceInput({
               onSecretChange(decoded.value);
             }}
             autoComplete="off"
-            placeholder={definition?.referencePlaceholder}
+            placeholder={undefined}
             spellCheck={false}
             aria-label={gt`${{ label }} reference`}
             aria-invalid={rejectedReference !== null}
@@ -317,11 +313,7 @@ export function SecretSourceInput({
           ) : null}
         </div>
         {rejectedReference !== null ? (
-          <p className="text-2xs text-destructive">
-            {definition
-              ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
-              : gt`Enter a valid secret reference.`}
-          </p>
+          <p className="text-2xs text-destructive">{gt`Enter a valid secret reference.`}</p>
         ) : null}
       </div>
     );

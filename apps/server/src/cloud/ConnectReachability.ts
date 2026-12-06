@@ -5,9 +5,6 @@ import {
   type EnvironmentConnectReachability,
   formatConnectReachable,
 } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
-import { readTailscaleExitNode, type TailscaleExitNode } from "@t3tools/tailscale";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -21,7 +18,11 @@ import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+
+export interface TailscaleExitNode {
+  readonly id?: string | null;
+  readonly name?: string | null;
+}
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { CLOUD_ENDPOINT_RUNTIME_CONFIG } from "./config.ts";
@@ -279,30 +280,8 @@ const make = Effect.gen(function* () {
     restartAfterMillis: Duration.toMillis(DEAD_CONNECTOR_RESTART_AFTER),
     restartOrder: 0,
   });
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const hostPlatform = yield* HostProcess.Platform;
-  const hostEnv = yield* HostProcess.Environment;
-  const resolveExecutable = yield* SpawnExecutableResolution;
   const scope = yield* Scope.Scope;
-  // Looks up the command readTailscaleExitNode runs, so a machine without Tailscale does not
-  // log a failed spawn on every unreachable check.
-  const hasTailscaleCli = Effect.promise(async () => {
-    const command = hostPlatform === "win32" ? "tailscale.exe" : "tailscale";
-    try {
-      return (await resolveExecutable(command, hostPlatform, hostEnv)) !== undefined;
-    } catch {
-      return false;
-    }
-  });
-  const readExitNode = Effect.flatMap(hasTailscaleCli, (available) =>
-    available
-      ? readTailscaleExitNode.pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          Effect.provideService(HostProcess.Platform, hostPlatform),
-          Effect.orElseSucceed(() => null),
-        )
-      : Effect.succeed(null),
-  );
+  const readExitNode: Effect.Effect<TailscaleExitNode | null> = Effect.succeed(null);
 
   // DNS JSON status 0 is NOERROR (the name exists, even with no A record) and 3 is NXDOMAIN.
   const existsInPublicDns = Effect.fn("ConnectReachability.existsInPublicDns")(
