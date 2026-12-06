@@ -22,9 +22,9 @@ export function StandalonePageHeader({
 }) {
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-        <span className="flex items-baseline gap-1.5" role="img" aria-label="MelisCode">
-          <T3Wordmark className="h-3.5 w-auto shrink-0 text-foreground" aria-hidden />
+      <div className="flex items-center justify-between gap-3 text-muted-foreground">
+        <span className="flex items-center gap-2" role="img" aria-label="MelisCode">
+          <T3Wordmark className="size-5 shrink-0" aria-hidden />
           {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
           <span className="text-lg font-medium tracking-tight">MelisCode</span>
         </span>
