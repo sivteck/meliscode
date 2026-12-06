@@ -895,13 +895,7 @@ async function customEntries(
   configDirectory: string,
   includedBundles: ReadonlySet<string>,
 ): Promise<ReadonlyArray<ThirdPartyLicenseEntry>> {
-  const deviceToolVersions: unknown = JSON.parse(
-    await NodeFSP.readFile(
-      new URL("../../apps/server/src/device/deviceToolVersions.json", import.meta.url),
-      "utf8",
-    ),
-  );
-  if (!isRecord(deviceToolVersions)) throw new Error("Device tool versions must be an object.");
+  const deviceToolVersions: Record<string, unknown> = {};
   const entries = await Promise.all(
     config.customNotices
       .filter(
