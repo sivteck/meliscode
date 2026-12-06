@@ -1,4 +1,3 @@
-import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import {
   isLocalEditorFileUrl,
   REMOTE_CAPABLE_EDITOR_IDS,
@@ -11,6 +10,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import * as Electron from "electron";
+
+const SYSTEM_SETTINGS_URLS: Record<SystemSettingsPane, string> = {
+  "full-disk-access":
+    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles",
+};
 
 // Remote editor deep links and local editor file links must reach the OS handler.
 const SAFE_WEB_PROTOCOLS = new Set(["http:", "https:"]);
@@ -98,7 +102,7 @@ export const make = ElectronShell.of({
   }),
   openSystemSettings: Effect.fn("ElectronShell.openSystemSettings")(function (pane) {
     return Effect.promise(() =>
-      Electron.shell.openExternal(MAC_PERMISSION_SETTINGS_URLS[pane]).then(
+      Electron.shell.openExternal(SYSTEM_SETTINGS_URLS[pane]).then(
         () => true,
         () => false,
       ),

@@ -1,4 +1,3 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -14,7 +13,6 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m } from "../i18n/messages.ts";
-import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
@@ -30,41 +28,21 @@ const { logInfo, logWarning } = DesktopObservability.makeComponentLogger(
 );
 
 export type StartupRecoveryOffer =
-  | { readonly _tag: "Checking" }
-  | { readonly _tag: "Update"; readonly version: string }
-  | { readonly _tag: "Downloading"; readonly version: string; readonly percent: number | null }
   | { readonly _tag: "Reinstall"; readonly version: string }
   | { readonly _tag: "Releases" }
   | { readonly _tag: "ManagedPolicy" };
 
-const STARTUP_RECOVERY_ACTIONS = ["update", "reinstall", "releases", "copy", "quit"] as const;
+const STARTUP_RECOVERY_ACTIONS = ["reinstall", "releases", "copy", "quit"] as const;
 type StartupRecoveryAction = (typeof STARTUP_RECOVERY_ACTIONS)[number];
 
-/** Prefer a newer build, then the last build that started on this machine, then the releases page. */
-export function resolveStartupRecoveryOffer(
-  update: DesktopUpdateState,
+/** Prefer the last build that started on this machine, then the releases page. */
+function resolveStartupRecoveryOffer(
+  currentVersion: string,
   lastStartedVersion: string | null,
-  managedPolicy = false,
+  managedPolicy: boolean,
 ): StartupRecoveryOffer {
-  if (update.status === "downloading" && update.availableVersion !== null) {
-    return {
-      _tag: "Downloading",
-      version: update.availableVersion,
-      percent: update.downloadPercent,
-    };
-  }
-  const updateVersion =
-    update.downloadedVersion ?? (update.status === "available" ? update.availableVersion : null);
-  // A version that already failed to apply here would loop through install and relaunch.
-  if (updateVersion !== null && updateVersion !== update.notAppliedVersion) {
-    return { _tag: "Update", version: updateVersion };
-  }
-  // A newer release can know a key this one refuses; an older one or the releases page cannot help.
   if (managedPolicy) return { _tag: "ManagedPolicy" };
-  if (update.enabled && (update.status === "idle" || update.status === "checking")) {
-    return { _tag: "Checking" };
-  }
-  if (lastStartedVersion !== null && lastStartedVersion !== update.currentVersion) {
+  if (lastStartedVersion !== null && lastStartedVersion !== currentVersion) {
     return { _tag: "Reinstall", version: lastStartedVersion };
   }
   return { _tag: "Releases" };
@@ -82,25 +60,6 @@ const actionLink = (action: StartupRecoveryAction, label: string, primary = fals
 
 function describeOffer(offer: StartupRecoveryOffer): { text: string; action: string } {
   switch (offer._tag) {
-    case "Checking":
-      return { text: m(msg("Checking for a newer version…")), action: "" };
-    case "Update":
-      return {
-        text: m(msg`Version ${{ version: offer.version }} is available. It can contain a fix.`),
-        action: actionLink("update", m(msg`Update to ${{ version: offer.version }}`), true),
-      };
-    case "Downloading":
-      return {
-        text:
-          offer.percent === null
-            ? m(
-                msg`Downloading ${{ version: offer.version }}. T3 Code restarts when the download is done.`,
-              )
-            : m(
-                msg`Downloading ${{ version: offer.version }} (${{ percent: String(Math.floor(offer.percent / 10) * 10) }}%). T3 Code restarts when the download is done.`,
-              ),
-        action: "",
-      };
     case "Reinstall":
       return {
         text: m(
@@ -159,7 +118,6 @@ export const listen: Effect.Effect<
   void,
   never,
   | DesktopState.DesktopState
-  | DesktopUpdates.DesktopUpdates
   | DesktopEnvironment.DesktopEnvironment
   | ElectronApp.ElectronApp
   | ElectronShell.ElectronShell
@@ -169,7 +127,6 @@ export const listen: Effect.Effect<
   | Scope.Scope
 > = Effect.gen(function* () {
   const { primaryBackendStartup, quitting } = yield* DesktopState.DesktopState;
-  const updates = yield* DesktopUpdates.DesktopUpdates;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
   const electronShell = yield* ElectronShell.ElectronShell;
@@ -191,15 +148,12 @@ export const listen: Effect.Effect<
   // The failure that opened the window; later restarts do not reload its details.
   const failureRef = yield* Ref.make(Option.none<BackendStartupFailure>());
   const renderedHtmlRef = yield* Ref.make("");
-  const checkedRef = yield* Ref.make(false);
   let backendHasStarted = false;
-  const { latest, changes: updateChanges } = yield* updates.subscribe;
-  const updateStateRef = yield* Ref.make(latest);
 
-  const offer = Effect.all([Ref.get(updateStateRef), Ref.get(failureRef)]).pipe(
-    Effect.map(([state, failure]) =>
+  const offer = Ref.get(failureRef).pipe(
+    Effect.map((failure) =>
       resolveStartupRecoveryOffer(
-        state,
+        environment.appVersion,
         lastStartedVersion,
         Option.exists(failure, ({ managedPolicy }) => managedPolicy),
       ),
@@ -226,19 +180,6 @@ export const listen: Effect.Effect<
     yield* logInfo("startup recovery action", { action });
     const current = yield* offer;
     switch (action) {
-      case "update": {
-        if (current._tag !== "Update") return;
-        let { downloadedVersion } = yield* updates.getState;
-        if (downloadedVersion === null) {
-          // The download re-checks first, so it can fetch a newer build than the one offered.
-          const download = yield* updates.download;
-          if (!download.completed) return;
-          downloadedVersion = download.state.downloadedVersion;
-        }
-        if (downloadedVersion === null) return;
-        yield* updates.installPrepared(downloadedVersion);
-        return;
-      }
       case "reinstall":
         if (current._tag === "Reinstall") {
           yield* electronShell.openExternal(`${RELEASES_URL}/tag/v${current.version}`);
@@ -348,11 +289,6 @@ export const listen: Effect.Effect<
     ),
   );
 
-  yield* updateChanges.pipe(
-    Stream.runForEach((state) => Ref.set(updateStateRef, state).pipe(Effect.andThen(render))),
-    Effect.forkScoped,
-  );
-
   yield* SubscriptionRef.changes(primaryBackendStartup).pipe(
     Stream.runForEach(
       Effect.fn("desktop.startupRecovery.onStartupChange")(function* (startup) {
@@ -370,9 +306,6 @@ export const listen: Effect.Effect<
         // The backend manager already logs each failure's reason.
         yield* logWarning("primary backend failing to start");
         yield* show();
-        if (!(yield* Ref.getAndSet(checkedRef, true))) {
-          yield* updates.check("startup-recovery").pipe(Effect.forkScoped);
-        }
       }),
     ),
     Effect.catchCause((cause) =>
