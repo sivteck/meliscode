@@ -58,10 +58,10 @@ const emptyBackendObservabilitySettings: BackendObservabilitySettings = {
 };
 
 const DESKTOP_BACKEND_ENV_NAMES = [
-  "T3CODE_PORT",
-  "T3CODE_MODE",
+  "MELISCODE_PORT",
+  "MELISCODE_MODE",
   "T3CODE_NO_BROWSER",
-  "T3CODE_HOST",
+  "MELISCODE_HOST",
   "T3CODE_DESKTOP_WS_URL",
   "T3CODE_DESKTOP_LAN_HOST",
   "T3CODE_DESKTOP_HTTPS_ENDPOINTS",
