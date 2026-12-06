@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
 import { msg, T, useGT, useMessages, Var, select } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
-import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+const changeRequestTermKind = (_value?: unknown): "pr" | "mr" | "cr" => "pr";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -92,13 +92,23 @@ import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
-import {
-  useGitStackedAction,
-  useSourceControlActionRunning,
-  useSourceControlPublishRepositoryAction,
-  useVcsInitAction,
-  useVcsPullAction,
-} from "../state/sourceControlActions";
+import { GitBranchIcon as SourceControlFallbackIcon } from "lucide-react";
+import * as Cause from "effect/Cause";
+import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+
+function useDisabledSourceControlAction(_scope?: unknown) {
+  return {
+    isAllowed: false,
+    isPending: false,
+    run: async (_input?: any): Promise<AtomCommandResult<any, unknown>> =>
+      ({ _tag: "Failure", cause: Cause.fail(new Error("Source control actions are disabled.")) }) as AtomCommandResult<any, unknown>,
+  };
+}
+const useGitStackedAction = useDisabledSourceControlAction;
+const useSourceControlPublishRepositoryAction = useDisabledSourceControlAction;
+const useVcsInitAction = useDisabledSourceControlAction;
+const useVcsPullAction = useDisabledSourceControlAction;
+const useSourceControlActionRunning = (_scope?: unknown, _actions?: unknown) => false;
 import { useQuietThreadProjection, useQuietThreadShell } from "~/state/entities";
 import { useProjectClone } from "~/state/projectClones";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -130,7 +140,12 @@ import {
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./chat/threadDetailsPanelStyles";
-import { getSourceControlPresentation, sourceControlIcon } from "~/sourceControlPresentation";
+const sourceControlIcon = (_definition?: unknown) => SourceControlFallbackIcon;
+const getSourceControlPresentation = (_provider?: unknown) => ({
+  Icon: SourceControlFallbackIcon,
+  label: "Git",
+  terminology: sourceControlClients.get(undefined).changeRequest,
+});
 import {
   isSourceControlProviderOffered,
   type OfferedSourceControlProviders,
@@ -138,8 +153,9 @@ import {
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
-import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
-import { useOpenLink } from "~/browser/useOpenLink";
+const useOpenLink = (_threadRef?: unknown) => async (url: string) => {
+  window.open(url, "_blank", "noopener,noreferrer");
+};
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
 export interface GitActionsTarget {
@@ -622,7 +638,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
 
   const openSourceControlSettings = () => {
     handleOpenChange(false);
-    void navigate({ to: "/settings/source-control" });
+    void navigate({ to: "/settings" });
   };
 
   return (
@@ -1262,7 +1278,7 @@ function CheckoutGitActionsControl({
       ...(filePaths ? { filePaths } : {}),
       ...(owner?.threadId ? { threadId: owner.threadId } : {}),
       ...(owner?.projectId ? { projectId: owner.projectId } : {}),
-      onProgress: (event) => {
+      onProgress: (event: { kind?: string; createdBranch?: string }) => {
         if (event.kind === "action_failed") createdBranch = event.createdBranch;
       },
     });
@@ -1781,12 +1797,10 @@ function CheckoutGitActionsControl({
             </span>
           </TooltipTrigger>
           {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
-            // Base UI fixes the popup width on open; remeasure when the breakdown changes.
             <TooltipPopup key={JSON.stringify(changesBreakdown)} side="bottom">
-              <ChangeBreakdownGrid
-                breakdown={changesBreakdown}
-                total={{ additions: changesTotals.insertions, deletions: changesTotals.deletions }}
-              />
+              <span className="text-xs">
+                +{formatDiffCount(changesTotals.insertions)} / -{formatDiffCount(changesTotals.deletions)}
+              </span>
             </TooltipPopup>
           ) : null}
         </Tooltip>

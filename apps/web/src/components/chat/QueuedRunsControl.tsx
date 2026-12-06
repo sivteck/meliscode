@@ -636,19 +636,6 @@ function QueuedMessage(props: {
                 <T>Open thread</T>
               </InlineButton>
             ) : null}
-            {scheduledTaskId ? (
-              <InlineButton
-                tone="muted"
-                render={
-                  <Link
-                    to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
-                  />
-                }
-              >
-                <T>Open automation</T>
-              </InlineButton>
-            ) : null}
             <TimelineRowTimestamp
               createdAt={DateTime.formatIso(props.message.createdAt)}
               timestampFormat={props.timestampFormat}

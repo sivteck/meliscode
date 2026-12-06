@@ -63,7 +63,6 @@ import {
   type RefObject,
 } from "react";
 
-import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { OpenInPicker } from "~/components/chat/OpenInPicker";
@@ -89,7 +88,6 @@ import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
 import { useFileDownload } from "./useFileDownload";
-import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { previewEnvironment } from "~/state/preview";
@@ -100,8 +98,6 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
-import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
@@ -301,7 +297,7 @@ export function WorkspaceBrowserPreview(props: {
 }) {
   const messages = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
-  const pdf = isPdfPreviewFile(props.absolutePath);
+  const pdf = props.absolutePath.toLowerCase().endsWith(".pdf");
   const resource = workspaceAssetResource({
     kind: pdf ? "media-file" : "workspace-file",
     threadRef: props.threadRef,
@@ -371,23 +367,9 @@ export function WorkspaceBrowserPreview(props: {
       </div>
     );
   }
-  const documentId = `${props.environmentId}:${resource._tag}:${props.threadRef.threadId}:${props.absolutePath}`;
   return (
-    <BrowserDocumentFrame
-      src={`${url}${revisionSuffix}`}
-      documentKey={`${documentId}:${revision}${pdf ? "" : `:${frame?.renewAt}`}`}
-      documentId={documentId}
-      title={props.title}
-      pdf={pdf}
-      isLocalFile={isLocalFile}
-      threadRef={props.threadRef}
-      pdfActions={
-        <WorkspacePdfSaveAction
-          environmentId={props.environmentId}
-          resource={resource}
-          name={props.title}
-        />
-      }
+    <FileSurfaceFailure
+      message={messages(msg("Document preview is not supported in MelisCode."))}
     />
   );
 }
@@ -491,7 +473,7 @@ function WorkspaceVideoPreview(props: {
   );
 }
 
-function WorkspaceAudioPreview(props: {
+function WorkspaceAudioPreview(_props: {
   readonly environmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
   readonly draft: boolean;
@@ -501,47 +483,7 @@ function WorkspaceAudioPreview(props: {
   readonly workspaceMutationId: string | null;
 }) {
   const gt = useGT();
-  const resource = workspaceAssetResource({
-    kind: "media-file",
-    threadRef: props.threadRef,
-    draft: props.draft,
-    workspaceRoot: props.workspaceRoot,
-    absolutePath: props.absolutePath,
-  });
-  const assetUrl = useAssetUrlState(
-    props.environmentId,
-    resource,
-    props.workspaceMutationId ?? undefined,
-  );
-  const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, resource);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const fileRevision = assetUrl._tag === "Success" ? assetUrl.fileRevision : undefined;
-  const revision = fileRevision ?? props.workspaceMutationId;
-  const revisionSuffix =
-    revision === null
-      ? ""
-      : `${assetUrl._tag === "Success" && assetUrl.url.includes("?") ? "&" : "?"}${fileRevision !== undefined ? "file" : "workspace"}-revision=${encodeURIComponent(revision)}`;
-  const url = assetUrl._tag === "Success" ? `${assetUrl.url}${revisionSuffix}` : null;
-  if (assetUrl._tag === "Failure" || (url !== null && failedUrl === url)) {
-    return (
-      <FileSurfaceFailure
-        message={gt`Unable to load audio.`}
-        onRetry={() => {
-          setFailedUrl(null);
-          void refreshAssetUrl().catch(() => undefined);
-        }}
-      />
-    );
-  }
-  if (url === null) return <FileSurfaceLoading />;
-  return (
-    <AudioPreview
-      src={url}
-      name={props.name}
-      revision={revision}
-      onError={() => setFailedUrl(url)}
-    />
-  );
+  return <FileSurfaceFailure message={gt`Audio preview is not supported in MelisCode.`} />;
 }
 
 function WorkspaceDocumentPreview(props: {
@@ -1356,7 +1298,7 @@ function FilePreviewPanelContent({
   const remoteOpenState = useRemoteOpenState(environmentId);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const previewAvailable = usePreviewAvailable(environmentId);
+  const previewAvailable = false;
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
     refresh: true,
@@ -1367,17 +1309,17 @@ function FilePreviewPanelContent({
   const isVideo = relativePath !== null && isWorkspaceVideoPreviewPath(relativePath);
   const isAudioPath =
     relativePath !== null && !isVideo && isWorkspaceAudioPreviewPath(relativePath);
-  const isAudio = isAudioPath && browserCanPlayAudio({ name: relativePath });
+  const isAudio = false;
   const isImage = relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
   const isMedia = isImage || isVideo || isAudio;
-  const isPdf = relativePath !== null && isPdfPreviewFile(relativePath);
+  const isPdf = false;
   const isDocument =
     relativePath !== null &&
     ((isAudioPath && !isAudio) ||
       binaryPreviewKind({ name: relativePath }) !== null ||
       officePreviewKind({ name: relativePath }) !== null ||
       isWorkspaceFontPreviewPath(relativePath));
-  const isHtml = relativePath !== null && !isPdf && isBrowserPreviewFile(relativePath);
+  const isHtml = false;
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
   const fileAccess = useFilesystemReadAccess(environmentId, m);
@@ -1579,13 +1521,7 @@ function FilePreviewPanelContent({
       : tableDelimiter
         ? setRenderTablePreferred
         : setRenderBrowserFilePreferred;
-  const canOpenInBrowser =
-    canOperatePreview &&
-    previewPath !== null &&
-    attachment === undefined &&
-    !isVideo &&
-    previewAvailable &&
-    isBrowserPreviewFile(previewPath);
+  const canOpenInBrowser = false;
   // Navigating up preserves the file tab; retain the trail's path spelling to find its folder tab.
   const navigateToFolder = (crumbPath: string) => {
     const path =
@@ -1667,30 +1603,7 @@ function FilePreviewPanelContent({
     });
   };
 
-  const handleOpenInBrowser = () => {
-    if (!canReadFiles || !canOperatePreview || !absolutePath || !environmentHttpBaseUrl) return;
-    void (async () => {
-      const result = await openFileInPreview({
-        threadRef,
-        filePath: absolutePath,
-        workspaceRoot: cwd,
-        httpBaseUrl: environmentHttpBaseUrl,
-        createAssetUrl,
-        openPreview,
-      });
-      if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
-        return;
-      }
-      const error = squashAtomCommandFailure(result);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Unable to open file in browser`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-        }),
-      );
-    })();
-  };
+  const handleOpenInBrowser = () => {};
 
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {

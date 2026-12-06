@@ -52,10 +52,7 @@ import {
 } from "../state/entities";
 import { useUiStateStore } from "../uiStateStore";
 import { useDiffPanelStore } from "../diffPanelStore";
-import { usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
-import { clearThreadPreviewState } from "../previewStateStore";
 import { useRightPanelStore } from "../rightPanelStore";
-import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
@@ -268,10 +265,10 @@ function expireThreadUndos(target: ScopedThreadRef, kinds: readonly string[]) {
 }
 
 function clearDeletedThreadPanelState(ref: ScopedThreadRef) {
-  clearThreadPreviewState(ref);
+
   useRightPanelStore.getState().removeThread(ref);
   useDiffPanelStore.getState().removeThread(ref);
-  usePreviewMiniPlayerStore.getState().removeThread(ref);
+
 }
 
 /** A No project thread that already has its own folder, on a server that can promote it. */
@@ -375,7 +372,7 @@ export function useThreadActions() {
   const clearProjectDraftThreadById = useComposerDraftStore(
     (store) => store.clearProjectDraftThreadById,
   );
-  const clearTerminalUiState = useTerminalUiStateStore((state) => state.clearTerminalUiState);
+
   const markThreadVisited = useUiStateStore((state) => state.markThreadVisited);
   const router = useRouter();
   const handleNewThread = useNewThreadHandler();
@@ -522,7 +519,7 @@ export function useThreadActions() {
         }
         expireThreadUndos(target, [...LIST_PLACEMENT_UNDO_KINDS, "archive"]);
         refreshArchivedThreadsForEnvironment(target.environmentId);
-        clearTerminalUiState(target);
+
         clearDeletedThreadPanelState(target);
       }
       return result;
@@ -670,7 +667,7 @@ export function useThreadActions() {
       scopeProjectRef(threadRef.environmentId, thread.projectId),
       threadRef,
     );
-    clearTerminalUiState(threadRef);
+
     clearDeletedThreadPanelState(threadRef);
 
     if (shouldNavigateToFallback && !navigatedDuringDelete) {

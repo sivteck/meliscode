@@ -8,7 +8,6 @@ import { FolderGit2Icon, LinkIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { T, useGT } from "gt-react";
 
-import { sourceControlIcon } from "~/sourceControlPresentation";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
@@ -21,16 +20,14 @@ export function remoteProjectSourceIcon(
   className: string,
 ): ReactNode {
   if (source === "url") return <LinkIcon className={className} />;
-  const Icon = sourceControlIcon(sourceControlClients.get(source));
-  return <Icon className={className} />;
+  return <FolderGit2Icon className={className} />;
 }
 
 export function sourceControlHostIcon(
-  definition: NewProjectPublishTarget["definition"],
+  _definition: NewProjectPublishTarget["definition"],
   className: string,
 ): ReactNode {
-  const Icon = sourceControlIcon(definition);
-  return <Icon className={className} />;
+  return <FolderGit2Icon className={className} />;
 }
 
 /** The input's trailing submit button for the add-project, clone, and new-project flows. */

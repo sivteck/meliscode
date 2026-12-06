@@ -13,8 +13,6 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 
-import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button, InlineButton } from "../ui/button";
@@ -29,30 +27,13 @@ import {
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
-function RemoteSubagentOpenButton(props: {
+function RemoteSubagentOpenButton(_props: {
   readonly parentRef: ScopedThreadRef;
   readonly remoteChild: OrchestrationV2RemoteTaskChild;
   readonly title: string;
   readonly onOpened: () => void;
 }) {
-  const opener = useLinkedThreadOpener(props.parentRef, props.remoteChild, props.title);
-  const trigger = useSideThreadTrigger();
-  if (!opener) return null;
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      {...trigger(
-        (intent) => {
-          props.onOpened();
-          opener.open(intent);
-        },
-        { panel: opener.mode === "linked" },
-      )}
-    >
-      <T>Open subagent</T>
-    </Button>
-  );
+  return null;
 }
 
 export function BackgroundWorkDetails(props: {

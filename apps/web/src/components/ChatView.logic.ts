@@ -105,8 +105,16 @@ import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { type ComposerSubmissionIntent } from "../composer-logic";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
-import type { PreviewMiniPlayerSource } from "../previewMiniPlayerStore";
-import type { DesktopPreviewOverlay } from "../previewStateStore";
+type PreviewMiniPlayerSource = {
+  readonly kind: string;
+  readonly tabId?: string;
+  readonly hostId?: string;
+  readonly deviceId?: string;
+  readonly title?: string;
+  readonly url?: string;
+  readonly viewport?: { readonly width: number; readonly height: number };
+};
+type DesktopPreviewOverlay = { readonly controller?: "user" | "agent" };
 import type { RightPanelSurface } from "../rightPanelStore";
 import {
   NO_PROVIDER_MODEL_SELECTION,
@@ -163,21 +171,10 @@ export function agentControlledBrowserCloseConfirmation(
 }
 
 export function shouldRenderPreviewMiniPlayer(
-  source: PreviewMiniPlayerSource | null,
-  renderedRightPanelSurface: RightPanelSurface | null,
+  _source: PreviewMiniPlayerSource | null,
+  _renderedRightPanelSurface: RightPanelSurface | null,
 ): boolean {
-  if (source === null) return false;
-  if (source.kind === "browser") {
-    return !(
-      renderedRightPanelSurface?.kind === "preview" &&
-      renderedRightPanelSurface.resourceId === source.tabId
-    );
-  }
-  return !(
-    renderedRightPanelSurface?.kind === "device" &&
-    renderedRightPanelSurface.target?.hostId === source.hostId &&
-    renderedRightPanelSurface.target.deviceId === source.deviceId
-  );
+  return false;
 }
 
 export function shouldOpenProactivePullRequest(

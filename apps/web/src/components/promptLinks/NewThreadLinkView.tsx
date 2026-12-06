@@ -40,16 +40,13 @@ import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
 import { allReachableShellsLiveAtom, environmentShell } from "~/state/shell";
 import { sourceControlEnvironment } from "~/state/sourceControl";
-import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { usePullRequestHandoffs } from "../pullRequest/usePullRequestActions";
 import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
 
@@ -82,25 +79,9 @@ type PullRequestThreadLookup = {
 
 // A pull request's thread can be an older settled thread no shell holds, so ask every
 // environment with the repository.
-const pullRequestThreadLookupAtom = Atom.family((key: string) => {
-  const { targets, repository, number } = JSON.parse(key) as PullRequestThreadLookup;
-  return Atom.make((get) =>
-    pickPromptLinkPullRequestThread(
-      targets
-        // A shell that is not live cannot answer, and its lookup would wait forever.
-        .filter(([environmentId]) => get(environmentShell.statusAtom(environmentId)) === "live")
-        .map(([environmentId, projectId]) => ({
-          environmentId,
-          result: get(
-            pullRequestEnvironment.linkedThreadsUncached({
-              environmentId,
-              input: { projectId, repository, number },
-            }),
-          ),
-        })),
-    ),
-  ).pipe(Atom.withLabel(`web-prompt-link-pull-request-thread:${key}`));
-});
+const pullRequestThreadLookupAtom = Atom.family((key: string) =>
+  Atom.make(null).pipe(Atom.withLabel(`web-prompt-link-pull-request-thread:${key}`)),
+);
 
 const NO_PULL_REQUEST_THREAD_LOOKUP = Atom.make(null);
 
@@ -247,10 +228,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       setState({ status: "missing-repository", repository });
       return;
     }
-    void suggestAppAccessForRemote(
-      environmentId,
-      `https://github.com/${repository.owner}/${repository.name}.git`,
-    );
     const project = await waitForProject(
       scopeProjectRef(environmentId, result.value.projectId),
       5_000,
@@ -399,46 +376,17 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
 /** Checkout runs setup from PR code, so links alone must not start it. */
 function PullRequestLinkCheckout({
   link,
-  project,
 }: {
   readonly link: Extract<NewThreadLink, { kind: "pull-request" }>;
   readonly project: EnvironmentProject;
 }) {
-  const { handoff, startHandoff } = usePullRequestHandoffs({
-    environmentId: project.environmentId,
-    detail: {
-      projectId: project.id,
-      workspaceRoot: project.workspaceRoot,
-      url: promptLinkPullRequestUrl(link.pullRequest),
-    },
-  });
   const gt = useGT();
-  const warnedRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows the hidden-characters warning toast once per linked prompt
-  useEffect(() => {
-    if (warnedRef.current || link.prompt === null) return;
-    warnedRef.current = true;
-    warnAboutHiddenCharacters(link.prompt);
-  }, [link.prompt]);
   const { owner, name, number } = link.pullRequest;
   return (
     <LinkPage
-      title={gt`Check out ${{ pullRequest: `${owner}/${name}#${number}` }}?`}
-      description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
-    >
-      <Button
-        size="sm"
-        disabled={handoff !== null}
-        onClick={() =>
-          void startHandoff(
-            "prompt-link",
-            link.prompt === null ? null : { prompt: link.prompt.text },
-          )
-        }
-      >
-        {handoff !== null ? gt`Checking out...` : gt`Check out`}
-      </Button>
-    </LinkPage>
+      title={gt`Pull request links are not supported`}
+      description={`${owner}/${name}#${number}`}
+    />
   );
 }
 

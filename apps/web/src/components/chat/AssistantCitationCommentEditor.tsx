@@ -10,7 +10,6 @@ import {
   type RefObject,
 } from "react";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { textDirection } from "~/textDirection";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
@@ -50,44 +49,15 @@ export function AssistantCitationCommentEditor({
     setComment(text);
     onDraftChange?.(text);
   };
-  const speech = useTextFieldSpeech({
-    environmentId: environmentId ?? citation.environmentId,
-    projectId,
-    ownerKey: JSON.stringify([
-      "citation",
-      environmentId,
-      citation.threadId,
-      citation.messageId,
-      citation.start,
-      citation.end,
-    ]),
-    text: comment,
-    textareaRef,
-    onTextChange: updateComment,
-  });
-  const setupOpen = speech.setup.open;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the citation popover open while the voice setup dialog owns focus
-  useEffect(() => {
-    onVoiceSetupOpenChange?.(setupOpen);
-    return () => onVoiceSetupOpenChange?.(false);
-  }, [onVoiceSetupOpenChange, setupOpen]);
-  useImperativeHandle(dictationRef, () => ({
-    finish: (settle) => {
-      if (!speech.blocksSubmission || speech.preparing) return false;
-      speech.submitAfterDictation(settle);
-      return true;
-    },
-  }));
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
+  useImperativeHandle(dictationRef, () => ({
+    finish: () => false,
+  }));
   const submit = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSubmit(text);
-    });
+    if (comment.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSubmit(comment);
   };
   const submitAndSend = () => {
-    speech.submitAfterDictation((text) => {
-      if (text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) (onSubmitAndSend ?? onSubmit)(text);
-    });
+    if (comment.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) (onSubmitAndSend ?? onSubmit)(comment);
   };
 
   return (
@@ -98,14 +68,12 @@ export function AssistantCitationCommentEditor({
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === "Escape") {
           event.preventDefault();
-          if (speech.state.phase !== "idle") speech.cancel();
-          else onCancel();
+          onCancel();
         }
       }}
     >
       <textarea
         ref={textareaRef}
-        readOnly={speech.freezesEditor}
         aria-label={gt`Comment on selected text`}
         aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
         aria-invalid={commentTooLong || undefined}
@@ -140,8 +108,6 @@ export function AssistantCitationCommentEditor({
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        <TextFieldSpeechControls speech={speech} />
-        {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -155,7 +121,7 @@ export function AssistantCitationCommentEditor({
           </Button>
           <Button
             size="xs"
-            disabled={speech.preparing || (commentTooLong && !speech.blocksSubmission)}
+            disabled={commentTooLong}
             onPointerDown={(event) => event.preventDefault()}
             onClick={submit}
           >

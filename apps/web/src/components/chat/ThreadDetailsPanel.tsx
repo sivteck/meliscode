@@ -21,10 +21,8 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
-import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
-import { ThreadServersPanel } from "./ThreadServersPanel";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -44,7 +42,6 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
-import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -245,19 +242,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           branch:
-            show.branch || show.pullRequests ? (
-              <>
-                {show.branch ? (
-                  <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
-                ) : null}
-                {show.pullRequests ? (
-                  <ThreadDetailsThreadPrRows
-                    threadRef={activeThreadRef}
-                    project={project}
-                    composerTarget={props.composerDraftTarget}
-                  />
-                ) : null}
-              </>
+            show.branch ? (
+              <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
             ) : null,
           git:
             show.git && props.gitCwd ? (
@@ -287,17 +273,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               showActions={visible.gitActions}
             />
           ) : null,
-          servers:
-            density === "full" && !props.draftId && visible.servers ? (
-              <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
-            ) : null,
-          automations:
-            density === "full" && !props.draftId && visible.automations ? (
-              <ThreadAutomationsPanel
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-              />
-            ) : null,
+          servers: null,
+          automations: null,
           relationships:
             density === "full" && !props.draftId && (visible.lineage || visible.sideChats) ? (
               <ThreadRelationshipsPanel

@@ -5,7 +5,7 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { GitMergeIcon } from "lucide-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   deriveWorkflowGroups,
@@ -65,7 +65,6 @@ import type { MessageResolver } from "~/i18n/messages";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import {
   useProjects,
   useQuietThreadProjection,
@@ -373,7 +372,7 @@ function RemoteSubagentRow(props: {
     title: child?.title ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
     isSubagent: true,
   });
-  const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
+  const opener = null as { open: (intent?: SideThreadOpenIntent) => void; mode: string } | null;
   const trigger = useSideThreadTrigger();
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
@@ -1095,7 +1094,7 @@ export function ThreadRelationshipsPanel(props: {
                   {busyAction === "merge" ? (
                     <Spinner size="xs" />
                   ) : (
-                    <PullRequestGlyph.merged className="size-3" />
+                    <GitMergeIcon className="size-3" />
                   )}
                 </ThreadDetailsControl>
               }

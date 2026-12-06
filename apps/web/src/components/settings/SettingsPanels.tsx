@@ -132,7 +132,6 @@ import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/loc
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
-import { PullRequestLinksOpenInAppSetting } from "./IntegrationsSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -1830,7 +1829,6 @@ export function DiffsSettingsPanel() {
             />
           }
         />
-        <PullRequestLinksOpenInAppSetting />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -2463,28 +2461,6 @@ export function MaintenanceSettingsPanel() {
       </SettingsSection>
 
       <StorageCleanupSections />
-
-      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
-        <SettingsRow
-          {...setting("diagnostics")}
-          description={
-            isEnvironmentScope
-              ? gt`Inspect processes, resource use, and logs on this environment.`
-              : gt`Inspect processes, resource use, and logs on one environment at a time.`
-          }
-          control={
-            <Button
-              render={
-                <Link to="/settings/diagnostics" search={{ machine: environmentId ?? undefined }} />
-              }
-              size="sm"
-              variant="outline"
-            >
-              <T>View diagnostics</T>
-            </Button>
-          }
-        />
-      </SettingsSection>
     </SettingsPageContainer>
   );
 }
@@ -2531,17 +2507,6 @@ export function AboutSettingsPanel() {
           </>
         )}
         <MobileAppSettingsRow />
-        {primaryEnvironmentId === null ? null : (
-          <SettingsRow
-            {...setting("welcome-page")}
-            description={gt`See your agents, import projects, and set up your phone.`}
-            control={
-              <Button size="sm" variant="outline" render={<Link to="/welcome" />}>
-                <T context="verb, opens a page">Open</T>
-              </Button>
-            }
-          />
-        )}
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt`Legal`}>

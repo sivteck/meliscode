@@ -1,8 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
-import type { OpenPreviewMutation } from "./browser/openFileInPreview";
 import type { ClosedView, ClosedViewEntry } from "./closedViewStore";
-import { openPreviewSession } from "./components/preview/openPreviewSession";
 import {
   rightPanelHostRef,
   type RightPanelSurface,
@@ -90,7 +88,6 @@ export function issuesSearchForRestore<S extends object>(
 export async function reopenClosedView(
   view: ClosedView,
   options: {
-    openPreview: OpenPreviewMutation;
     workspaceAvailable: boolean;
   },
 ): Promise<boolean> {
@@ -98,21 +95,7 @@ export async function reopenClosedView(
   const ref = view.threadRef;
 
   if (view.kind === "browser") {
-    const url = view.snapshot.navStatus._tag === "Idle" ? undefined : view.snapshot.navStatus.url;
-    const result = await openPreviewSession({
-      openPreview: options.openPreview,
-      threadRef: ref,
-      ...(url === undefined ? {} : { url }),
-      ...(view.snapshot.viewport === undefined ? {} : { viewport: view.snapshot.viewport }),
-      ...(view.snapshot.profileId === undefined ? {} : { profileId: view.snapshot.profileId }),
-      ...(view.snapshot.zoomFactor === undefined ? {} : { zoomFactor: view.snapshot.zoomFactor }),
-      ...(view.snapshot.colorScheme === undefined
-        ? {}
-        : { colorScheme: view.snapshot.colorScheme }),
-    });
-    if (result._tag === "Failure") return false;
-    panels.openBrowser(ref, result.value.tabId);
-    return true;
+    return false;
   }
   const surface = view.surface;
   if (
@@ -161,8 +144,7 @@ export async function reopenClosedView(
       panels.openThread(ref, surface.threadId);
       break;
     case "linked-thread":
-      panels.openLinkedThread(ref, surface);
-      break;
+      return false;
     case "workflow-run":
       return false;
     default:

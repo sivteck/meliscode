@@ -1,4 +1,5 @@
-import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest/changeRequestTerm";
+type ChangeRequestTermKind = "pr" | "mr" | "cr";
+const changeRequestTermKind = (_value?: unknown): ChangeRequestTermKind => "pr";
 import {
   scopeProjectRef,
   scopedThreadKey,
@@ -42,15 +43,8 @@ import {
 } from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
-import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 
 import { useEnvironmentQuery } from "../state/query";
-import {
-  linkedPullRequestDetailAtom,
-  useLinkedThreadPullRequestSummary,
-  useSharedPullRequestSummary,
-  useSharedThreadPullRequestBadge,
-} from "../state/pullRequests";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
@@ -67,12 +61,42 @@ import {
 import type { SidebarThreadSummary } from "../types";
 import { formatWorktreePathForDisplay } from "../worktreeCleanup";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-import {
-  PULL_REQUEST_STATE_PRESENTATION,
-  PullRequestGlyph,
-  type PullRequestGlyphIcon,
-} from "./pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import { GitPullRequestIcon } from "lucide-react";
+
+type PullRequestGlyphIcon = typeof GitPullRequestIcon;
+const PullRequestGlyph = {
+  pullRequest: GitPullRequestIcon,
+  open: GitPullRequestIcon,
+  draft: GitPullRequestIcon,
+  merged: GitPullRequestIcon,
+  closed: GitPullRequestIcon,
+  stack: GitPullRequestIcon,
+} as const;
+const PULL_REQUEST_STATE_PRESENTATION = {
+  open: { Icon: GitPullRequestIcon, toneClassName: "text-success" },
+  draft: { Icon: GitPullRequestIcon, toneClassName: "text-muted-foreground" },
+  merged: { Icon: GitPullRequestIcon, toneClassName: "text-purple-500" },
+  closed: { Icon: GitPullRequestIcon, toneClassName: "text-destructive" },
+} as const;
+function resolvePullRequestState(
+  input: { state: "open" | "closed" | "merged"; isDraft?: boolean },
+  _resolve?: MessageResolver,
+) {
+  const key = input.state === "open" && input.isDraft ? "draft" : input.state;
+  return {
+    key,
+    label: key,
+    Icon: GitPullRequestIcon,
+    toneClassName: PULL_REQUEST_STATE_PRESENTATION[key].toneClassName,
+  };
+}
+function useSharedThreadPullRequestBadge(
+  _environmentId: EnvironmentId | null,
+  _projectId?: ProjectId | null,
+  _pullRequests?: ReadonlyArray<ThreadPullRequestLink>,
+): ThreadPullRequestBadge | null {
+  return null;
+}
 
 export interface PrStatusIndicator {
   label: string;
@@ -106,20 +130,7 @@ export function useLinkedThreadPullRequestWithSupport(
   projectId: ProjectId | undefined,
   supportsLinks: boolean,
 ): LinkedThreadPullRequestStatus | null {
-  const current = supportsLinks ? resolveThreadCurrentPullRequestLink(pullRequests ?? []) : null;
-  const currentStatus = useLinkedPullRequestStatus(environmentId, projectId ?? null, current);
-  const fallback =
-    current === null ? ((!supportsLinks ? linkedPullRequest : null) ?? branchPullRequest) : null;
-  // Preserve reference identity so sidebar renders do not touch the summary cache.
-  const reference = fallback == null ? null : linkedPullRequestReference(fallback);
-  // Mounted for its answers, which land in the shared summary read below.
-  useEnvironmentQuery(
-    !enabled || environmentId === null || reference === null
-      ? null
-      : linkedPullRequestDetailAtom({ environmentId, input: reference }),
-  );
-  const detail = useSharedPullRequestSummary(environmentId, reference);
-  return currentStatus ?? (detail === null ? null : summaryStatus(detail));
+  return null;
 }
 
 export function useLinkedThreadPullRequest(
@@ -158,12 +169,7 @@ export function useLinkedPullRequestStatus(
   projectId: ProjectId | null,
   link: ThreadPullRequestLink | null,
 ): LinkedThreadPullRequestStatus | null {
-  const summary = useLinkedThreadPullRequestSummary(environmentId, projectId, link);
-  return summary === null
-    ? link === null
-      ? null
-      : linkedPullRequestSnapshotStatus(link)
-    : summaryStatus(summary);
+  return link === null ? null : linkedPullRequestSnapshotStatus(link);
 }
 
 /** The pull request a thread shows: its current link, else the one found for its branch. */
@@ -992,7 +998,6 @@ export function ThreadTerminalStatusButton({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            revealThreadTerminal(threadRef, terminalId);
             onThreadActivate(threadRef);
           }}
         />

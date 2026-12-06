@@ -48,8 +48,6 @@ import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
 import { BinaryFilePreview } from "./BinaryFilePreview";
 import { PreviewImage } from "./PreviewImage";
-import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import {
   FILE_SURFACE_SUBHEADER_CLASS,
@@ -61,14 +59,6 @@ import {
 } from "./fileSurfaceChrome";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
-
-const OfficeFilePreview = lazy(() =>
-  import("./OfficeFilePreview").then((module) => ({ default: module.OfficeFilePreview })),
-);
-
-const FontFilePreview = lazy(() =>
-  import("./FontFilePreview").then((module) => ({ default: module.FontFilePreview })),
-);
 
 const MermaidFilePreview = lazy(() =>
   import("./MermaidFilePreview").then((module) => ({ default: module.MermaidFilePreview })),
@@ -410,42 +400,6 @@ export function AttachmentFilePreview(props: {
       isLocalFile={isLocalFile}
       onRetry={() => setRevision((value) => value + 1)}
     />
-  ) : kind === "font" ? (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <FontFilePreview src={url} name={props.name} />
-    </Suspense>
-  ) : officeKind ? (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeFilePreview
-        src={url}
-        name={props.name}
-        kind={officeKind}
-        sizeBytes={props.sizeBytes}
-        isLocalFile={isLocalFile}
-      />
-    </Suspense>
-  ) : kind === "pdf" || kind === "html" ? (
-    <BrowserDocumentFrame
-      src={url}
-      title={props.name}
-      pdf={kind === "pdf"}
-      isLocalFile={isLocalFile}
-      htmlRender={props.htmlRender === true}
-      threadRef={props.threadRef}
-      // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
-      // A draft keeps its Blob key after upload, so finishing the upload does not reload the PDF.
-      documentKey={
-        kind !== "pdf"
-          ? undefined
-          : props.file
-            ? blobKey(props.file)
-            : props.asset && "attachmentId" in props.asset
-              ? `${props.asset.environmentId}:${props.asset.attachmentId}`
-              : undefined
-      }
-    />
-  ) : kind === "audio" && browserCanPlayAudio(props) ? (
-    <AudioPreview src={url} name={props.name} onError={() => setError(gt`Unable to load audio.`)} />
   ) : kind === "video" ? (
     <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
       <video

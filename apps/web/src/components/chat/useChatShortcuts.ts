@@ -7,7 +7,11 @@ import {
   preventRepeatedTerminalCloseShortcut,
   preventTerminalCloseShortcut,
 } from "../../lib/terminalCloseShortcut";
-import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/terminalFocus";
+type TerminalFocusOwner = {
+  readonly scope: "drawer" | "panel";
+  readonly terminalId: string;
+};
+const getTerminalFocusOwner = (): TerminalFocusOwner | null => null;
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { isRightPanelShortcutBlockedByContextMenu } from "../../shortcuts/rightPanelShortcuts";
 import type { BranchToolbarHandle } from "../BranchToolbar";

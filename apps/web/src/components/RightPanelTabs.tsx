@@ -77,11 +77,8 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
-import type { DesktopPreviewOverlay } from "~/previewStateStore";
-import { linkedThreadTitle } from "~/linkedThreadSurface";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
-import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
@@ -99,33 +96,46 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
-import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
 import { useDeviceState } from "~/state/device";
 import type { PreviewPanelInlineSize } from "~/hooks/usePreviewPanelInlineSize";
-import {
-  pullRequestEnvironment,
-  pullRequestObservationReference,
-  useSharedPullRequestSummary,
-} from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
-import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
-import { FaviconImage } from "./preview/PreviewFaviconIcon";
-import { previewBridge } from "./preview/previewBridge";
-import { dispatchPreviewAction } from "./preview/previewActionBus";
-import { preventThumbButtonFocus, takeThumbButtonNavigation } from "./preview/thumbButtons";
+import { PreviewPanelShell, type PreviewPanelMode } from "./RightPanelShell";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
-import { resolvePullRequestReferenceHost } from "./pullRequest/pullRequestDetail.logic";
-import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { GitPullRequestIcon, LinkIcon } from "lucide-react";
+
+type DesktopPreviewOverlay = {
+  readonly title?: string | null;
+  readonly url?: string | null;
+  readonly favicon?: { readonly pageUrl: string; readonly dataUrl: string | null } | null;
+  readonly faviconUrl?: string | null;
+  readonly loading?: boolean;
+  readonly audible?: boolean;
+  readonly audioPlaying?: boolean;
+  readonly audioMuted?: boolean;
+};
+const PullRequestGlyph = {
+  pullRequest: GitPullRequestIcon,
+  link: LinkIcon,
+} as const;
+const issueStatePresentation = (_state?: unknown) => ({
+  Icon: CircleDotIcon,
+  toneClassName: "text-muted-foreground",
+  label: "",
+});
+const useBrowserDefaults = () => ({ profiles: [] as ReadonlyArray<{ id: string; name: string }> });
+const FaviconImage = (_props: Record<string, unknown>) => null;
+const previewBridge: {
+  setAudioMuted: (tabId: string, muted: boolean) => Promise<void>;
+} | undefined = undefined;
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -648,7 +658,7 @@ function surfaceTitle(
     case "workflow-run":
       return surface.title;
     case "linked-thread":
-      return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
+      return surface.title ?? resolve(msg`Thread`);
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
@@ -872,52 +882,7 @@ function PullRequestSurfaceIcon({
   const project = projects.find(
     (entry) => entry.environmentId === resolvedEnvironmentId && entry.id === surface.projectId,
   );
-  const configs = useServerConfigs();
-  const capabilities =
-    resolvedEnvironmentId === null
-      ? undefined
-      : configs.get(resolvedEnvironmentId)?.environment.capabilities;
-  const reference = resolvePullRequestReferenceHost(
-    {
-      projectId: surface.projectId as ProjectId,
-      ...(capabilities !== undefined && surface.host ? { host: surface.host } : {}),
-      repository: surface.repository,
-      number: surface.number,
-    },
-    capabilities === undefined ? undefined : project?.repositoryIdentity,
-  );
-  const observationReference = pullRequestObservationReference(
-    reference,
-    project?.repositoryIdentity,
-  );
-  const linkedSnapshot = resolvePullRequestTabLink(
-    threads,
-    resolvedEnvironmentId,
-    observationReference.host ?? null,
-    observationReference,
-  )?.snapshot;
-  useEnvironmentQuery(
-    resolvedEnvironmentId === null || capabilities === undefined || linkedSnapshot != null
-      ? null
-      : pullRequestEnvironment.detail({
-          environmentId: resolvedEnvironmentId,
-          input: { ...reference, allowStale: false },
-        }),
-  );
-  const summary = useSharedPullRequestSummary(
-    resolvedEnvironmentId,
-    capabilities === undefined ? null : reference,
-    { restoreDetail: true },
-  );
-  const status = summary ?? seed ?? null;
-  if (status === null) {
-    return <PullRequestGlyph.pullRequest className="size-3 shrink-0 text-muted-foreground" />;
-  }
-  const presentation = resolvePullRequestState({
-    state: status.state,
-    isDraft: status.isDraft ?? seed?.isDraft ?? false,
-  });
-  return <presentation.Icon className={cn("size-3 shrink-0", presentation.toneClassName)} />;
+  return <GitPullRequestIcon className="size-3 shrink-0 text-muted-foreground" />;
 }
 
 function tabSortingStrategy(selectionStart: number, selectionLength: number): SortingStrategy {
@@ -1613,13 +1578,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
       {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
       {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
-      onMouseDown={preventThumbButtonFocus}
-      onMouseUp={(event) =>
-        takeThumbButtonNavigation(
-          event,
-          focusedSurface?.kind === "preview" ? dispatchPreviewAction : undefined,
-        )
-      }
     >
       <div
         className={cn(

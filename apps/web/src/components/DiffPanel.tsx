@@ -148,7 +148,9 @@ import {
   turnDiffSections,
   type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
-import { useOpenLink } from "../browser/useOpenLink";
+const useOpenLink = (_threadRef?: unknown) => (url: string, _options?: unknown) => {
+  window.open(url, "_blank", "noopener,noreferrer");
+};
 
 type DiffThemeType = "light" | "dark";
 const AUTOMATIC_BASE_REF = "__automatic_base_ref__";

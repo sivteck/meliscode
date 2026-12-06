@@ -13,11 +13,25 @@ import { m } from "./i18n/messages";
 import { resolveStorage } from "./lib/storage";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import {
-  decodeLinkedThreadSurface,
-  linkedThreadSurface,
-  type LinkedThreadSurface,
-} from "./linkedThreadSurface";
+export interface LinkedThreadSurface {
+  readonly kind: "linked-thread";
+  readonly id: string;
+  readonly viaEnvironmentId: EnvironmentId;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly label: string | null;
+  readonly title: string | null;
+}
+const decodeLinkedThreadSurface = (_value: unknown): LinkedThreadSurface | null => null;
+const linkedThreadSurface = (target: LinkedThreadTarget): LinkedThreadSurface => ({
+  kind: "linked-thread",
+  id: `linked:${target.viaEnvironmentId}:${target.environmentId}:${target.threadId}`,
+  viaEnvironmentId: target.viaEnvironmentId,
+  environmentId: target.environmentId,
+  threadId: target.threadId,
+  label: target.label ?? null,
+  title: null,
+});
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
 
@@ -346,8 +360,8 @@ const singletonSurface = (
 
 const browserSurface = (tabId: string | null): RightPanelSurface =>
   tabId
-    ? { id: `browser:${tabId}`, kind: "preview", resourceId: tabId }
-    : { id: "browser:new", kind: "preview", resourceId: null };
+    ? ({ id: `browser:${tabId}`, kind: "preview", resourceId: tabId } as RightPanelSurface)
+    : ({ id: "browser:new", kind: "preview", resourceId: null } as RightPanelSurface);
 
 const fileSurface = (
   relativePath: string,

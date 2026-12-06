@@ -10,10 +10,6 @@ import {
 
 import { contextMenuSourceOf } from "./contextMenuSource";
 import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
-import {
-  revealInFileExplorerLabelForKind,
-  revealInFileExplorerLabelForOs,
-} from "~/components/preview/fileExplorerLabel";
 import { useEditorMenuIcons } from "./editorMenuIcons";
 import { readLocalApi } from "./localApi";
 import {
@@ -129,14 +125,13 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
       ? remoteCapableEditors
       : [];
   const capabilities: FileContextMenuCapabilities = {
-    // WSL can reveal in Windows Explorer despite reporting Linux; use server wording.
     revealLabel:
       isLocalExec &&
       serverConfig?.shellRevealInFileManager === true &&
       serverConfig.availableEditors.includes("file-manager")
-        ? serverConfig.shellRevealInFileManagerKind === undefined
-          ? revealInFileExplorerLabelForOs(serverConfig.environment.platform.os, resolve)
-          : revealInFileExplorerLabelForKind(serverConfig.shellRevealInFileManagerKind, resolve)
+        ? serverConfig.environment.platform.os === "darwin"
+          ? resolve(msg("Reveal in Finder"))
+          : resolve(msg("Show in File Manager"))
         : undefined,
     canOpenDefault: isLocalExec && availableEditors.includes("file-manager"),
     editorIds: availableEditors,

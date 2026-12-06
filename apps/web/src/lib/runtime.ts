@@ -1,46 +1,48 @@
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 
+import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
-import * as RelayTracing from "@t3tools/shared/relayTracing";
 import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClient";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
-
-import * as Dpop from "../cloud/dpop";
-import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
-import {
-  relayTelemetryEnabled,
-  resolveCloudPublicConfig,
-  resolveRelayTracingConfig,
-} from "../cloud/publicConfig";
 import * as ClientTracer from "../observability/clientTracer";
 
-function configuredRelayUrl(): string {
-  return resolveCloudPublicConfig().relayUrl ?? "http://relay.invalid";
-}
-
 const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
-const layerRelayTracing = RelayTracing.layer(
-  resolveRelayTracingConfig(),
-  {
-    serviceName: "t3code-web",
-    serviceVersion: import.meta.env.APP_VERSION,
-    runtime: "browser",
-    serviceInstanceId: ClientTracer.serviceInstanceId,
-    client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
-  },
-  { isEnabled: () => relayTelemetryEnabled() === true },
-).pipe(Layer.provide(layerHttpClient));
+
+const layerDisabledDpopSigner = Layer.succeed(
+  ManagedRelay.ManagedRelayDpopSigner,
+  ManagedRelay.ManagedRelayDpopSigner.of({
+    thumbprint: Effect.fail(
+      new ManagedRelay.ManagedRelayDpopKeyLoadError({
+        keyStore: "indexed-db",
+        cause: new Error("Cloud relay is disabled in MelisCode."),
+      }),
+    ),
+    createProof: Effect.fn("ManagedRelay.ManagedRelayDpopSigner.createProof")(function* (input) {
+      return yield* new ManagedRelay.ManagedRelayDpopProofCreationError({
+        method: input.method,
+        url: input.url,
+        cause: new Error("Cloud relay is disabled in MelisCode."),
+      });
+    }),
+  }),
+);
+
+const layerDisabledManagedRelay = ManagedRelay.layer({
+  relayUrl: "https://relay.invalid",
+  clientId: "t3code-web-disabled" as never,
+}).pipe(Layer.provide(Layer.mergeAll(layerHttpClient, layerDisabledDpopSigner)));
 
 type RuntimeLayerSource =
   | typeof layerHttpClient
-  | typeof Dpop.layer
+  | typeof layerDisabledDpopSigner
+  | typeof layerDisabledManagedRelay
   | typeof Socket.layerWebSocketConstructorGlobal
-  | typeof layerRelayTracing
-  | typeof ClientTracer.layer
-  | ReturnType<typeof ManagedRelayLayer.layer>;
+  | typeof SecureRandom.layerWebCrypto
+  | typeof ClientTracer.layer;
 
 const primaryHttpRuntime = ManagedRuntime.make(
   PrimaryEnvironmentHttpClient.layer.pipe(Layer.provide(PrimaryEnvironmentHttpLayer.layer)),
@@ -65,13 +67,11 @@ export function __setPrimaryHttpRunnerForTests(runner?: PrimaryHttpEffectRunner)
 
 const layerRuntime = Layer.mergeAll(
   layerHttpClient,
-  Dpop.layer,
+  layerDisabledDpopSigner,
+  layerDisabledManagedRelay,
   Socket.layerWebSocketConstructorGlobal,
+  SecureRandom.layerWebCrypto,
   ClientTracer.layer,
-  layerRelayTracing,
-  ManagedRelayLayer.layer(configuredRelayUrl()).pipe(
-    Layer.provide(Layer.mergeAll(layerHttpClient, Dpop.layer)),
-  ),
 );
 
 export const runtime: ManagedRuntime.ManagedRuntime<

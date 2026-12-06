@@ -1,5 +1,4 @@
 import { previewUnlock } from "./previewUnlock";
-import type { Database } from "sql.js";
 
 import { boundedZip } from "@t3tools/client-runtime/zip/bounded-zip";
 import {
@@ -15,9 +14,6 @@ import {
 import { isPreviewError, PreviewError } from "./previewFailure";
 import { bytesSource, httpByteSource, listDiskImage, type DiskImageListing } from "./diskImage";
 
-let database: Database | null = null;
-let tables: string[] = [];
-// Entries over the preview limit keep only their size, so their payload is never copied.
 let files = new Map<string, Uint8Array<ArrayBuffer> | number>();
 let diskImage: DiskImageListing | null = null;
 let diskImageEntries: Promise<unknown> = Promise.resolve();
@@ -259,36 +255,7 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
     return;
   }
   if (input.type === "rows") {
-    if (
-      !database ||
-      !tables.includes(input.table) ||
-      !Number.isSafeInteger(input.page) ||
-      input.page < 0
-    )
-      throw new PreviewError({ code: "table-unavailable" });
-    const columns =
-      database
-        .exec(`PRAGMA table_xinfo(${quote(input.table)})`)[0]
-        ?.values.filter((row) => row[6] !== 1)
-        .map((row) => String(row[1]))
-        .slice(0, 50) ?? [];
-    const fields = columns.map((name) => {
-      const field = quote(name);
-      return `CASE WHEN typeof(${field}) = 'blob' THEN '[blob: ' || length(${field}) || CASE length(${field}) WHEN 1 THEN ' byte]' ELSE ' bytes]' END ELSE substr(CAST(${field} AS TEXT), 1, 1024) END`;
-    });
-    const result = database.exec(
-      `SELECT ${fields.join(",")} FROM ${quote(input.table)} LIMIT ${SQLITE_PAGE_SIZE} OFFSET ${input.page * SQLITE_PAGE_SIZE}`,
-    )[0];
-    reply({
-      type: "rows",
-      table: input.table,
-      page: input.page,
-      columns,
-      rows:
-        result?.values.map((row) => row.map((cell) => (cell === null ? "NULL" : String(cell)))) ??
-        [],
-    });
-    return;
+    throw new PreviewError({ code: "table-unavailable" });
   }
   if ("src" in input) {
     const source = await httpByteSource(
@@ -305,29 +272,7 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
     return;
   }
   if (input.kind === "sqlite") {
-    const [{ default: initSqlJs }, { default: wasmUrl }] = await Promise.all([
-      import("sql.js"),
-      import("sql.js/dist/sql-wasm.wasm?url"),
-    ]);
-    const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-    database = new SQL.Database(new Uint8Array(input.bytes));
-    database.run("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;");
-    tables =
-      database
-        .exec(
-          "SELECT name FROM sqlite_schema WHERE type='table' AND substr(name, 1, 7) != 'sqlite_' AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name LIMIT 101",
-        )[0]
-        ?.values.map((row) => String(row[0])) ?? [];
-    if (tables.length > 100) throw new PreviewError({ code: "database-too-many-tables" });
-    reply({
-      type: "sqlite",
-      tables: tables.map((name) => ({
-        name,
-        count: Number(
-          database!.exec(`SELECT count(*) FROM ${quote(name)}`)[0]?.values[0]?.[0] ?? 0,
-        ),
-      })),
-    });
+    throw new PreviewError({ code: "table-unavailable" });
   } else {
     files = new Map();
     let entries: ArchiveEntry[];

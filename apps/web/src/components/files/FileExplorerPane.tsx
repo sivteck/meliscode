@@ -1,7 +1,6 @@
 import { useGT } from "gt-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
-import { RightPanelResizeHandle } from "~/components/preview/RightPanelResizeHandle";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -78,13 +77,16 @@ export function FileExplorerPane({
       }
     >
       {resizable ? (
-        <RightPanelResizeHandle
-          handlers={handlers}
-          label={resizeLabel ?? gt`Resize file explorer`}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={resizeLabel ?? gt`Resize file explorer`}
           tabIndex={0}
           aria-valuenow={width}
           aria-valuemin={minWidth}
           aria-valuemax={maxWidth}
+          className="absolute inset-y-0 left-0 z-10 w-1.5 -translate-x-1/2 cursor-col-resize"
+          {...handlers}
           onKeyDown={(event) => {
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             let nextWidth: number;

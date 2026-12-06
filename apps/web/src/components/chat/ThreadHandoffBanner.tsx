@@ -24,7 +24,6 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -62,14 +61,7 @@ export function ThreadHandoffFollower({
   const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
   return connected.includes(handoff.environmentId) ? (
     <Navigate to="/$environmentId/$threadId" params={buildThreadRouteParams(there)} replace />
-  ) : (
-    <Navigate
-      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-      params={linkedThreadRouteParams({ viaEnvironmentId: shell.environmentId, ...there })}
-      search={{ connect: true }}
-      replace
-    />
-  );
+  ) : null;
 }
 
 /**
@@ -190,21 +182,14 @@ export function useThreadHandoffBannerItem(
           <Button
             size="xs"
             variant="ghost"
-            onClick={() =>
-              // Without a connection to that machine, this one reads the thread over its link.
-              void (connected.includes(handoff.environmentId)
-                ? navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(there),
-                  })
-                : navigate({
-                    to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-                    params: linkedThreadRouteParams({
-                      viaEnvironmentId: shell.environmentId,
-                      ...there,
-                    }),
-                  }))
-            }
+            onClick={() => {
+              if (connected.includes(handoff.environmentId)) {
+                void navigate({
+                  to: "/$environmentId/$threadId",
+                  params: buildThreadRouteParams(there),
+                });
+              }
+            }}
           >
             {gt`Open on ${{ machine }}`}
             <ArrowUpRightIcon />

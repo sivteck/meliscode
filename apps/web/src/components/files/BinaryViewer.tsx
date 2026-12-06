@@ -1,4 +1,3 @@
-import { FilePasswordPrompt } from "./FilePasswordPrompt";
 /* oxlint-disable react/no-array-index-key -- Read-only cells retain their database row and column positions. */
 import { decodeFilePreviewText, filePreviewKind } from "@t3tools/shared/filePreview";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -403,13 +402,7 @@ export default function BinaryViewer(props: {
         </>
       ) : null}
       {incorrectPassword !== null ? (
-        <FilePasswordPrompt
-          incorrect={incorrectPassword}
-          onSubmit={(password) => {
-            setIncorrectPassword(null);
-            send({ type: "unlock", password });
-          }}
-        />
+        <FileSurfaceFailure message={gt`Password-protected archives are not supported.`} />
       ) : error ? (
         <FileSurfaceFailure
           message={error}

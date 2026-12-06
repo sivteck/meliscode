@@ -125,10 +125,7 @@ function ThreadHandoffDialog({
             </p>
           ) : options.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              {gt`This machine has no linked machines.`}{" "}
-              <Link to="/settings/connections" className="underline" onClick={onClose}>
-                {gt`Link one in Settings`}
-              </Link>
+              {gt`No other instances are currently connected.`}
             </p>
           ) : (
             <RadioGroup

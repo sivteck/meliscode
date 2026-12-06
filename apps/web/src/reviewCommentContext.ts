@@ -7,7 +7,17 @@ import {
   formatDiffExcerpt,
 } from "@t3tools/shared/diffExcerpt";
 
-import { isLineInFileDiff } from "./components/pullRequest/pullRequestDiff.logic";
+function isLineInFileDiff(
+  fileDiff: FileDiffMetadata,
+  side: "left" | "right",
+  lineNumber: number,
+): boolean {
+  return fileDiff.hunks.some((hunk) =>
+    side === "left"
+      ? lineNumber >= hunk.deletionStart && lineNumber < hunk.deletionStart + hunk.deletionCount
+      : lineNumber >= hunk.additionStart && lineNumber < hunk.additionStart + hunk.additionCount,
+  );
+}
 
 const ReviewCommentSelectionSchema = Schema.Struct({
   start: Schema.Number,

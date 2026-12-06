@@ -33,7 +33,6 @@ import {
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { readLocalApi } from "../localApi";
-import { useOpenPrLink } from "../lib/openPullRequestLink";
 import { usePaginatedBranches } from "../state/queries";
 import { useProjectClone } from "../state/projectClones";
 import { readThreadShell, useProject, useQuietThreadShell } from "../state/entities";
@@ -44,11 +43,9 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
-import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
-import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
+
 import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
-import { getSourceControlPresentation } from "../sourceControlPresentation";
-import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+const changeRequestTermKind = (_value?: unknown): "pr" | "mr" | "cr" => "pr";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
   type BranchHold,
@@ -345,10 +342,7 @@ export function BranchToolbarBranchSelector({
   const currentGitBranch = branchStatusQuery.data?.isRepo
     ? branchStatusQuery.data.refName
     : refs.find((refName) => refName.current)?.name;
-  const sourceControlPresentation = getSourceControlPresentation(
-    branchStatusQuery.data?.sourceControlProvider,
-  );
-  const SourceControlIcon = sourceControlPresentation.Icon;
+  const SourceControlIcon = GitBranchIcon;
   const canonicalActiveBranch = resolveBranchToolbarValue({
     envMode: effectiveEnvMode,
     activeWorktreePath,
@@ -783,7 +777,9 @@ export function BranchToolbarBranchSelector({
     branchPr,
     branchStatusQuery.data?.sourceControlProvider,
   );
-  const openPrLink = useOpenPrLink(threadRef);
+  const openPrLink = (_event: unknown, url: string) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
   const linkedIssues = serverThread?.issues ?? [];
 
   function selectPickerItem(itemValue: string) {
@@ -815,7 +811,7 @@ export function BranchToolbarBranchSelector({
             title={
               <span className="truncate font-medium">
                 {gt`Checkout ${select(
-                  { term: changeRequestTermKind(sourceControlPresentation.terminology) },
+                  { term: changeRequestTermKind() },
                   {
                     mr: "merge request",
                     cr: "change request",
@@ -978,18 +974,6 @@ export function BranchToolbarBranchSelector({
             </ComposerContextLabel>
           </ComboboxTrigger>
         </span>
-        {displayMode === "panel" ? (
-          <ThreadDetailsThreadPrRows
-            threadRef={threadRef}
-            project={activeProject}
-            branchPr={branchPr}
-            branchSourceControlProvider={branchStatusQuery.data?.sourceControlProvider}
-            onActed={() => branchStatusQuery.refresh()}
-          />
-        ) : null}
-        {displayMode === "panel" ? (
-          <ThreadDetailsIssueRows links={linkedIssues} threadRef={threadRef} />
-        ) : null}
       </div>
     </BranchPicker>
   );

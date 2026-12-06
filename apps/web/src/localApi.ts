@@ -6,7 +6,6 @@ import type {
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
-import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
@@ -35,7 +34,7 @@ export function createLocalApi(): LocalApi {
           return;
         }
 
-        if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
+        if (!/^https?:\/\//i.test(url)) throw new Error(m(msg("Unable to open link.")));
         window.open(url, "_blank", "noopener,noreferrer");
       },
       openSystemSettings: async (pane) => {

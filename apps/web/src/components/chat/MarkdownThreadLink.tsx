@@ -15,7 +15,6 @@ import { configuredHostedAppUrl } from "../../hostedPairing";
 import { useThreadRefs, useThreadShell } from "../../state/entities";
 import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../../state/environments";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { openLinkedThreadRead } from "../../lib/sideChatPane";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -97,20 +96,8 @@ export function MarkdownThreadLink(props: {
               <button
                 type="button"
                 {...trigger(
-                  (intent) =>
-                    openLinkedThreadRead({
-                      panelRef,
-                      target: {
-                        viaEnvironmentId: props.environmentId,
-                        ...writtenRef,
-                        label: linkedLabel,
-                        title: knownTitle,
-                      },
-                      intent,
-                      navigate,
-                    }),
-                  // Outside a thread there is no panel to read it in.
-                  { panel: panelRef !== null },
+                  () => {},
+                  { panel: false },
                 )}
               />
             }

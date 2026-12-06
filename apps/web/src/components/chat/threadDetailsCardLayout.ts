@@ -1,5 +1,4 @@
-import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout";
-import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
+import { DETAILS_CARD_CLEARANCE, type PreviewMiniPlayerFrame } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
 

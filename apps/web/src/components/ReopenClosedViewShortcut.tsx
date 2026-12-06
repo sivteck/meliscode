@@ -25,7 +25,6 @@ import { effectiveShortcutsForCommand, resolveShortcutCommand } from "../keybind
 import { isEditableFocused } from "../lib/editableFocus";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { isPreviewFocused } from "../lib/previewFocus";
-import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import {
   planNextReopen,
@@ -50,16 +49,13 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentShell } from "../state/shell";
 import { threadFamilies } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import {
   buildDraftThreadRouteParams,
   buildThreadRouteParams,
   resolveThreadRouteTarget,
 } from "../threadRoutes";
 import { toastManager } from "./ui/toast";
-import { readIssueListPreferences } from "./issue/issueListPreferences";
-import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
-import { readWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
+
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -117,6 +113,8 @@ type OwnerFamilies = ReadonlyMap<string, OrchestrationV2ThreadFamily | null>;
 const familyRow = (families: OwnerFamilies, ref: ScopedThreadRef) =>
   families.get(scopedThreadKey(ref))?.threads.find((row) => row.id === ref.threadId) ?? null;
 
+const readWorkflowEnvironmentIds = (): ReadonlyArray<EnvironmentId> => [];
+
 export function ReopenClosedViewShortcut() {
   const gt = useGT();
   const navigate = useNavigate();
@@ -132,10 +130,7 @@ export function ReopenClosedViewShortcut() {
       : draft
         ? (draft.promotedTo ?? scopeThreadRef(draft.environmentId, draft.threadId))
         : null;
-  const terminalOpen = useTerminalUiStateStore(
-    (state) =>
-      selectThreadTerminalUiState(state.terminalUiStateByThreadKey, threadRef).terminalOpen,
-  );
+  const terminalOpen = false;
   const previewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "preview",
   );
@@ -266,56 +261,26 @@ export function ReopenClosedViewShortcut() {
       const project = owner
         ? readProject(scopeProjectRef(ref.environmentId, owner.projectId))
         : null;
-      if (
-        !(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))
-      ) {
+      if (!(await reopenClosedView(restore, { workspaceAvailable: project !== null }))) {
         useClosedViewStore.getState().defer(restore.id);
         return;
       }
       useClosedViewStore.getState().remove(restore.id);
     }
-    // Workflows need a navigation to restore. Leave the entry for the next press
-    // if the user has already moved elsewhere.
     if (router.history.location !== request.location) return;
-
-    let destination;
-    if (workflowRun) {
-      // The Workflows route opens the panel for the run it names.
-      destination = linkOptions({
-        to: "/workflows",
-        search: { env: workflowRun.environmentId, run: workflowRun.runId },
-      });
-    } else if (globalPullRequests || globalIssues) {
-      const selected = selectSelectedRightPanelSurface(
-        useRightPanelStore.getState().byThreadKey,
-        ref,
-      );
-      destination = globalPullRequests
-        ? linkOptions({
-            to: "/pull-requests",
-            search: pullRequestsSearchForRestore(readPullRequestListPreferences(), selected),
-          })
-        : linkOptions({
-            to: "/issues",
-            search: issuesSearchForRestore(readIssueListPreferences(), selected),
-          });
-    } else {
-      const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
-      destination =
-        draftId !== null
-          ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
-          : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+    if (workflowRun || globalPullRequests || globalIssues) {
+      useClosedViewStore.getState().remove(restore.id);
+      return;
     }
 
+    const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
+    const destination =
+      draftId !== null
+        ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
+        : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+
     const { history } = router;
-    const consumeWorkflowRun = () => {
-      if (
-        workflowRun &&
-        readWorkflowEnvironmentIds().includes(EnvironmentId.make(workflowRun.environmentId))
-      ) {
-        useClosedViewStore.getState().remove(restore.id);
-      }
-    };
+    const consumeWorkflowRun = () => {};
     if (router.buildLocation(destination).publicHref === history.location.href) {
       const { reopenedViewId } = history.location.state;
       await navigate({ ...destination, state: reopenedViewId ? { reopenedViewId } : {} });
@@ -382,7 +347,7 @@ export function ReopenClosedViewShortcut() {
         return;
       const command = resolveShortcutCommand(event, keybindings, {
         context: {
-          terminalFocus: isTerminalFocused(),
+          terminalFocus: false,
           terminalOpen,
           previewFocus: isPreviewFocused(),
           previewOpen,

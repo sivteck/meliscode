@@ -7,12 +7,10 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 
 import {
   composerDraftHasUserContent,
-  composerTargetKey,
   type DraftId,
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { getClientSettings } from "../hooks/useSettings";
-import { hasActiveVoiceInput } from "../speech/voiceInputSession";
 import { trackPendingWorkspaceDefault } from "./draftWorkspaceDefaults";
 import { retargetDraftWorkspace } from "./retargetDraftWorkspace";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
@@ -28,8 +26,7 @@ export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject
   if (
     session === null ||
     session.promotedTo != null ||
-    (!composerDraftHasUserContent(store.getComposerDraft(draftId)) &&
-      !hasActiveVoiceInput(composerTargetKey(draftId)))
+    !composerDraftHasUserContent(store.getComposerDraft(draftId))
   ) {
     return false;
   }
