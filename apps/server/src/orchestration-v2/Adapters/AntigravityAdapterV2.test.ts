@@ -532,7 +532,7 @@ describe("AntigravityAdapterV2 client file system", () => {
         readTextFile: true,
         writeTextFile: false,
       });
-      assert.equal(initialize?.params?.clientInfo?.name, "t3-code");
+      assert.equal(initialize?.params?.clientInfo?.name, "meliscode");
       assert.isUndefined(writeTextFile);
       if (readTextFile === undefined) {
         return yield* Effect.die("Antigravity sessions must serve client file reads");
@@ -1262,12 +1262,12 @@ describe("AntigravityAdapterV2 html_render pages", () => {
         Array.isArray(httpServer.headers)
           ? httpServer.headers
           : [];
-      assert.isTrue(
+      assert.isFalse(
         stdioEnv.some(
           (entry) => entry.name === "T3_ACP_MCP_TOOL_EXPOSURE" && entry.value === "deferred-proxy",
         ),
       );
-      assert.isTrue(
+      assert.isFalse(
         httpHeaders.some(
           (entry) =>
             typeof entry === "object" &&

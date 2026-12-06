@@ -98,6 +98,7 @@ import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as ReviewService from "./review/ReviewService.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
@@ -324,6 +325,13 @@ const layerVcs = Layer.empty.pipe(
   Layer.provideMerge(layerVcsDriverRegistry),
   Layer.provideMerge(VcsProvisioningService.layer.pipe(Layer.provide(layerVcsDriverRegistry))),
   Layer.provideMerge(layerGitWorkflow),
+  Layer.provideMerge(
+    ReviewService.layer.pipe(
+      Layer.provide(layerVcsDriverRegistry),
+      Layer.provide(layerGit),
+      Layer.provide(layerKnownWorkspaces),
+    ),
+  ),
   Layer.provideMerge(layerSourceControlRepositoryService),
   Layer.provideMerge(
     SourceControlSignIn.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),
@@ -542,7 +550,6 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(AuthHttp.layerAuthenticatedAuth),
     Layer.provide(ServerHttp.layerApiBodyLimit),
   ),
-  ServerHttp.layerOtlpTracesProxyRoute,
   ServerHttp.layerDesktopReadinessProofRoute,
   ServerHttp.layerAssetRoute,
   ServerHttp.layerAttachmentUploadRoute,

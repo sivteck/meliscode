@@ -88,18 +88,6 @@ interface VerifiedProviderRefresh {
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
-const OPENCODE_SERVER_RESTART_MESSAGE =
-  "OpenCode CLI updated. Restart the configured local OpenCode server to use the new version.";
-
-const needsOpenCodeServerRestart = (providers: ReadonlyArray<ServerProvider>) =>
-  providers.some(
-    (provider) =>
-      provider.driver === ProviderDriverKind.make("opencode") &&
-      provider.installedVersion != null &&
-      provider.version != null &&
-      provider.installedVersion !== provider.version,
-  );
-
 const runProviderMaintenanceCommandWithSpawner = Effect.fn("ProviderMaintenanceRunner.runCommand")(
   function* (input: {
     readonly spawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
@@ -587,7 +575,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                   message:
                     targetVersion !== undefined
                       ? "This version is no longer recommended or this installer cannot install a specific version. Refresh provider settings."
-                      : "The latest provider version is incompatible with this T3 Code release. Review provider settings.",
+                      : "The latest provider version is incompatible with this MelisCode release. Review provider settings.",
                 }),
               );
             }
@@ -620,9 +608,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                     status: "succeeded",
                     startedAt,
                     finishedAt: yield* nowIso,
-                    message: needsOpenCodeServerRestart(precheck.verifiedProviders)
-                      ? OPENCODE_SERVER_RESTART_MESSAGE
-                      : "Already up to date.",
+                    message: "Already up to date.",
                   }),
                 );
               }
@@ -712,12 +698,10 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 message: couldNotVerify
                   ? startupFailure
                     ? `Update command completed, but the provider cannot start: ${startupFailure.trim()}`
-                    : "Update command completed, but T3 Code could not verify the provider version."
+                    : "Update command completed, but MelisCode could not verify the provider version."
                   : stillOutdated
-                    ? "Update command completed, but T3 Code still detects an outdated provider version."
-                    : needsOpenCodeServerRestart(verifiedProviders)
-                      ? OPENCODE_SERVER_RESTART_MESSAGE
-                      : "Provider updated.",
+                    ? "Update command completed, but MelisCode still detects an outdated provider version."
+                    : "Provider updated.",
                 output: commandOutput(result),
               }),
             );

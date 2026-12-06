@@ -107,6 +107,7 @@ export const make = Effect.gen(function* () {
     const selectedDisabled = selected?.enabled === false;
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
+      selected === undefined ||
       textGeneratorCannotRun ||
       selectedDisabled ||
       (selected?.enabled === true &&

@@ -19,5 +19,6 @@ Remove all Telemetry
 Supports way to generate git patches.
 Supports Sidechat and adding to main thread
 Removes all mobile/desktop apps/webui other than macos app
-Supports only Pi and AntiGravity and only through ACP (sign in, token limits, usage, all should work)
+Supports only Pi (native RPC) and Antigravity (ACP) — sign in, token limits, and usage all work
 Supports meliscode server in only Debian, Ubuntu, ArchLinux and Alpine
+Stores state and config separately in `~/.meliscode` (override with `MELISCODE_HOME`), never touching `~/.t3`
