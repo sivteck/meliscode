@@ -19,6 +19,8 @@ import {
   CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
+  CopyIcon,
+  DownloadIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   PilcrowIcon,
@@ -660,6 +662,38 @@ export default function DiffPanel({
         : selectedGitScope === "commit"
           ? gt`Loading commit...`
           : gt`Loading changes...`;
+  const hasExportablePatch = typeof selectedPatch === "string" && selectedPatch.trim().length > 0;
+  const [patchCopied, setPatchCopied] = useState(false);
+  const copyGitPatch = () => {
+    if (!hasExportablePatch || !selectedPatch) return;
+    void navigator.clipboard.writeText(selectedPatch).then(
+      () => {
+        setPatchCopied(true);
+        window.setTimeout(() => setPatchCopied(false), 1800);
+      },
+      () => undefined,
+    );
+  };
+  const downloadGitPatch = () => {
+    if (!hasExportablePatch || !selectedPatch) return;
+    const rawName = (threadFolderName || "meliscode-changes")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, "-")
+      .replace(/^-+|-+$/gu, "")
+      .slice(0, 48);
+    const filename = `${rawName || "changes"}.patch`;
+    const blob = new Blob([selectedPatch.endsWith("\n") ? selectedPatch : `${selectedPatch}\n`], {
+      type: "text/x-patch;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const hasResolvedPatch = typeof selectedPatch === "string";
   const hasNoNetChanges =
     hasResolvedPatch &&
@@ -1575,6 +1609,42 @@ export default function DiffPanel({
             />
           </span>
         ) : null}
+        {hasExportablePatch && (
+          <>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={patchCopied ? gt`Copied git patch` : gt`Copy git patch`}
+                  onClick={copyGitPatch}
+                />
+              }
+              label={patchCopied ? gt`Copied git patch` : gt`Copy git patch`}
+            >
+              {patchCopied ? (
+                <CheckIcon className="size-3.5 text-success" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={gt`Download .patch file`}
+                  onClick={downloadGitPatch}
+                />
+              }
+              label={gt`Download .patch file`}
+            >
+              <DownloadIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          </>
+        )}
         {canRefreshGitDiff && (
           <SharedTooltipTrigger
             render={
