@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,10 +8,6 @@ import * as Schema from "effect/Schema";
 import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
-import * as DeviceService from "../device/DeviceService.ts";
-import * as PreviewManager from "../preview/Manager.ts";
-import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as TerminalManager from "../terminal/Manager.ts";
 
 export class ResourceCleanupError extends Schema.TaggedError<ResourceCleanupError>()(
   "ResourceCleanupError",
@@ -27,7 +23,6 @@ export class ResourceCleanupService extends Context.Reference<{
   readonly cleanupScheduledTasks: (threadId: ThreadId) => Effect.Effect<void, ResourceCleanupError>;
   readonly cleanupTerminals: (threadId: string) => Effect.Effect<void, ResourceCleanupError>;
   readonly cleanupPreviews: (threadId: string) => Effect.Effect<void, ResourceCleanupError>;
-  /** Releases the thread's device claims, as `device_close` does; the devices stay booted. */
   readonly cleanupDevices: (threadId: ThreadId) => Effect.Effect<void, ResourceCleanupError>;
   readonly cleanupAttachments: (
     attachmentIds: ReadonlyArray<string>,
@@ -45,62 +40,15 @@ export class ResourceCleanupService extends Context.Reference<{
 export const layer = Layer.effect(
   ResourceCleanupService,
   Effect.gen(function* () {
-    const terminals = yield* TerminalManager.TerminalManager;
-    const previews = yield* PreviewManager.PreviewManager;
-    const devices = yield* DeviceService.DeviceService;
     const fileSystem = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
-    const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
     return {
-      cleanupScheduledTasks: Effect.fn("ResourceCleanupService.cleanupScheduledTasks")(function (
-        threadId: ThreadId,
-      ) {
-        return scheduledTasks
-          .deleteForThread(threadId)
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new ResourceCleanupError({ operation: "scheduled-tasks", threadId, cause }),
-            ),
-          );
-      }),
-      cleanupTerminals: Effect.fn("ResourceCleanupService.cleanupTerminals")(function (
-        threadId: string,
-      ) {
-        return terminals
-          .close({ threadId, deleteHistory: true })
-          .pipe(
-            Effect.mapError(
-              (cause) => new ResourceCleanupError({ operation: "terminal", threadId, cause }),
-            ),
-          );
-      }),
-      cleanupPreviews: Effect.fn("ResourceCleanupService.cleanupPreviews")(function (
-        threadId: string,
-      ) {
-        return previews
-          .close({ threadId: ThreadId.make(threadId) })
-          .pipe(
-            Effect.mapError(
-              (cause) => new ResourceCleanupError({ operation: "preview", threadId, cause }),
-            ),
-          );
-      }),
-      cleanupDevices: Effect.fn("ResourceCleanupService.cleanupDevices")(function* (
-        threadId: ThreadId,
-      ) {
-        // One close per session, so a reconnecting host does not keep the other hosts' claims.
-        const sessions = yield* devices.sessionsForThread(threadId);
-        const [, failures] = yield* Effect.partition(
-          sessions,
-          (session) =>
-            devices.close({ threadId, hostId: session.hostId, deviceId: session.deviceId }),
-          { concurrency: 1 },
-        );
-        const [failure] = failures;
-        if (failure !== undefined)
-          return yield* new ResourceCleanupError({ operation: "device", threadId, cause: failure });
-      }),
+      cleanupScheduledTasks: Effect.fn("ResourceCleanupService.cleanupScheduledTasks")(
+        function* () {},
+      ),
+      cleanupTerminals: Effect.fn("ResourceCleanupService.cleanupTerminals")(function* () {}),
+      cleanupPreviews: Effect.fn("ResourceCleanupService.cleanupPreviews")(function* () {}),
+      cleanupDevices: Effect.fn("ResourceCleanupService.cleanupDevices")(function* () {}),
       cleanupAttachments: Effect.fn("ResourceCleanupService.cleanupAttachments")(function (
         attachmentIds: ReadonlyArray<string>,
       ) {

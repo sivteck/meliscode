@@ -16,10 +16,6 @@ import * as ServerConfig from "../config.ts";
 import * as DocumentText from "./DocumentText.ts";
 import { extractDocumentText } from "./documentTextWorker.ts";
 import * as Cleanup from "../orchestration-v2/ResourceCleanupService.ts";
-import * as DeviceService from "../device/DeviceService.ts";
-import * as TerminalManager from "../terminal/Manager.ts";
-import * as PreviewManager from "../preview/Manager.ts";
-import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as NodeZlib from "node:zlib";
 import { appendUserInputAttachmentPaths } from "./userInputAttachments.ts";
 
@@ -376,20 +372,7 @@ describe("question answer paths", () => {
         NodeFS.writeFileSync(path + ".txt", "orphaned extraction");
         yield* cleanup.cleanupAttachments([file.id]);
         expect(NodeFS.existsSync(path + ".txt")).toBe(false);
-      }).pipe(
-        Effect.provide(
-          Cleanup.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                Layer.mock(TerminalManager.TerminalManager)({}),
-                Layer.mock(PreviewManager.PreviewManager)({}),
-                Layer.mock(DeviceService.DeviceService)({}),
-                Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-              ),
-            ),
-          ),
-        ),
-      );
+      }).pipe(Effect.provide(Cleanup.layer));
     }).pipe(Effect.provide(layer)),
   );
 

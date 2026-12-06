@@ -23,7 +23,6 @@ import {
 } from "../orchestration-v2/Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 import * as ProjectService from "./ProjectService.ts";
 
@@ -77,7 +76,6 @@ const make = Effect.gen(function* () {
   const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const projects = yield* ProjectService.ProjectService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
-  const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const random = yield* SecureRandom.SecureRandom;
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -141,9 +139,6 @@ const make = Effect.gen(function* () {
     return yield* Effect.uninterruptible(
       Effect.gen(function* () {
         const projectId = yield* createProject(thread.title, folder);
-        yield* scheduledTasks
-          .moveThreadTasks({ threadIds: [...moveSet.keys()], projectId })
-          .pipe(Effect.mapError(fail("Could not move the thread's scheduled tasks.")));
         for (const candidate of moveSet.values()) {
           const commandId = CommandId.make(`scratch-promotion:${yield* randomId}`);
           yield* threads
@@ -364,28 +359,17 @@ const make = Effect.gen(function* () {
       });
       const commandId = CommandId.make(`thread-workspace-move:${yield* randomId}`);
       yield* Effect.uninterruptible(
-        Effect.gen(function* () {
-          yield* threads
-            .dispatch({
-              type: "thread.workspace.move",
-              commandId,
-              threadId,
-              projectId,
-              worktreePath,
-              expectedProjectId: thread.projectId,
-              expectedWorktreePath: thread.worktreePath,
-            })
-            .pipe(Effect.mapError(workspaceFailure("Could not change the thread's workspace.")));
-          yield* scheduledTasks
-            .moveThreadTasks({ threadIds: [threadId], projectId })
-            .pipe(
-              Effect.mapError(
-                fail(
-                  "The thread moved, but its scheduled tasks could not be updated. Retry the move.",
-                ),
-              ),
-            );
-        }),
+        threads
+          .dispatch({
+            type: "thread.workspace.move",
+            commandId,
+            threadId,
+            projectId,
+            worktreePath,
+            expectedProjectId: thread.projectId,
+            expectedWorktreePath: thread.worktreePath,
+          })
+          .pipe(Effect.mapError(workspaceFailure("Could not change the thread's workspace."))),
       );
       return { projectId, cwd: worktreePath ?? project.workspaceRoot };
     },

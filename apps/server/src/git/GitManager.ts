@@ -4117,15 +4117,7 @@ export const make = Effect.gen(function* () {
           projectCwd: input.cwd,
           worktreePath,
         })
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("GitManager.preparePullRequestThread setup script failed", {
-              threadId: input.threadId,
-              worktreePath,
-              cause: error,
-            }).pipe(Effect.asVoid),
-          ),
-        );
+        .pipe(Effect.asVoid);
     };
     return yield* Effect.gen(function* () {
       const normalizedReference = normalizePullRequestReference(input.reference);

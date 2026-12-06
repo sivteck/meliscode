@@ -35,7 +35,8 @@ import type { AcpSessionModeState } from "@t3tools/provider-acp/server/runtimeMo
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
-import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
+const TOOL_SEARCH = "tool_search";
+const TOOL_CALL = "tool_call";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
 export interface AntigravityAcpRuntimeInput extends Omit<

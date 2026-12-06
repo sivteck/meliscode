@@ -109,12 +109,8 @@ function runApproval<A>(
 
 /** This environment's own page, approving with a code or this browser's session. */
 const primaryTransport: McpApprovalTransport = {
-  load: (authorization) =>
-    runApproval((client) => client.mcpOAuth.approval({ headers: {}, payload: authorization })),
-  decide: (authorization, decision) =>
-    runApproval((client) =>
-      client.mcpOAuth.decision({ headers: {}, payload: { authorization, decision } }),
-    ),
+  load: async () => ({ kind: "error", message: m(UNREACHABLE) }),
+  decide: async () => ({ kind: "error", message: m(UNREACHABLE) }),
 };
 
 const decodeAuthorizationRequest = Schema.decodeSync(AuthMcpAuthorizationRequest);
