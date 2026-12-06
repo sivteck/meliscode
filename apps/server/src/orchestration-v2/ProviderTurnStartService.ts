@@ -1,5 +1,4 @@
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
-import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
@@ -39,10 +38,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
-import {
-  CLAUDE_PROVIDER,
-  CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
-} from "./Adapters/ClaudeAdapterV2.ts";
 import { withTurnStartReservation, withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -265,9 +260,6 @@ const PROMPT_REFUSAL_TAGS = [
 const refusedBeforePrompt = (error: unknown): boolean =>
   PROMPT_REFUSAL_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
   (isProviderAdapterTurnStartError(error) && error.refusedBeforePrompt === true) ||
-  (isProviderAdapterProtocolError(error) &&
-    error.driver === CLAUDE_PROVIDER &&
-    error.detail === CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL) ||
   (Predicate.hasProperty(error, "cause") && refusedBeforePrompt(error.cause));
 
 // The provider may have acted on a request it never answered, so a retry could duplicate it.
@@ -2098,9 +2090,7 @@ export const layer: Layer.Layer<
             (item) =>
               item.type === "error" &&
               item.nodeId === previous.rootNodeId &&
-              (item.failure.code === "invalid_encrypted_content" ||
-                classifyCodexManagedError(item.failure.message)?.code ===
-                  "invalid_encrypted_content"),
+              item.failure.code === "invalid_encrypted_content",
           );
         });
         const failForPendingWork = loadFromProvider(

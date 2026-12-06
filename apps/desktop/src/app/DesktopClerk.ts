@@ -9,8 +9,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
-import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
-import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
@@ -170,33 +168,7 @@ export const make = Effect.gen(function* () {
       const context = yield* Effect.context<ElectronWindow.ElectronWindow>();
       const runPromise = Effect.runPromiseWith(context);
 
-      const startProviderAuthHandoff = (value: string | undefined) => {
-        if (!value) return false;
-        const request = readCodexAuthHandoff(value, environment.isDevelopment);
-        if (!request) return false;
-        void runPromise(
-          Effect.gen(function* () {
-            yield* electronApp.whenReady;
-            yield* Effect.tryPromise({
-              try: (signal) =>
-                receiveCodexAuthCallback(
-                  request.authorizationUrl,
-                  (url) => runPromise(shell.openExternal(url)),
-                  (callbackUrl) => codexAuthDeliveryUrl(request, callbackUrl),
-                  signal,
-                ),
-              catch: () =>
-                new CodexAuthCallbackError({
-                  detail:
-                    "Could not receive hosted web ChatGPT sign-in. Retry or use the redirect URL in the web app.",
-                }),
-            });
-          }).pipe(
-            Effect.catch(() => Effect.logWarning("Could not complete ChatGPT desktop handoff.")),
-          ),
-        );
-        return true;
-      };
+      const startProviderAuthHandoff = (_value: string | undefined) => false;
       const resumeProviderAuth = (value: string | undefined) => {
         const destination = providerAuthReturnUrl(value);
         const expectedOrigin = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://app`;

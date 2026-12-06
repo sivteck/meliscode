@@ -35,7 +35,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import { withTurnStartReservation, withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
-import { resolveCodexRollbackTurnCount } from "./Adapters/CodexAdapterV2.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -898,8 +897,20 @@ const seedRollbackHistory = Effect.gen(function* () {
           open: () =>
             Effect.succeed({
               rollbackThread: (input: ProviderAdapter.ProviderAdapterV2RollbackThreadInput) =>
-                Effect.gen(function* () {
-                  rollbackCounts.push(yield* resolveCodexRollbackTurnCount(input));
+                Effect.sync(() => {
+                  const target = input.target;
+                  const count =
+                    target.type === "thread_start"
+                      ? input.providerThreadTurns.length
+                      : Math.max(
+                          0,
+                          input.providerThreadTurns.length -
+                            (input.providerThreadTurns.findIndex(
+                              (turn) => turn.id === target.providerTurn.id,
+                            ) +
+                              1),
+                        );
+                  rollbackCounts.push(count);
                   return { providerThread: input.providerThread };
                 }),
             } as never),

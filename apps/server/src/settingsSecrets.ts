@@ -1,8 +1,6 @@
 import {
   AntigravitySettings,
-  ClaudeSettings,
   CloudSpeechCredentials,
-  CodexSettings,
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
@@ -27,8 +25,6 @@ import {
 export const SECRET_REDACTED = "\u2022\u2022\u2022\u2022\u2022\u2022";
 
 const providerSecretFields = new Map([
-  ["codex", secretSettingsFields(CodexSettings)],
-  ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
   [piClient.driverKind, secretSettingsFields(piClient.settingsSchema)],
 ]);

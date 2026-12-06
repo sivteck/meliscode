@@ -21,9 +21,6 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { codexPlanLabel } from "../provider/CodexProvider.ts";
-import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
-import { claudeUsageResponseToLimits } from "../provider/claudeUsageLimits.ts";
 import {
   clampPercent,
   makeUnavailableUsageLimits,
@@ -294,120 +291,10 @@ const credits = Effect.fn("CliproxyApi.credits")(function* (call: HubCall) {
     .toSorted((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at));
 });
 
-const CODEX_HUB: HubProvider = {
-  driver: ProviderDriverKind.make("codex"),
-  header: (account) => ({
-    Authorization: "Bearer $TOKEN$",
-    "Content-Type": "application/json",
-    "OpenAI-Beta": "codex-1",
-    Originator: "Codex Desktop",
-    ...(account.id_token?.chatgpt_account_id
-      ? { "Chatgpt-Account-Id": account.id_token.chatgpt_account_id }
-      : {}),
-  }),
-  read: Effect.fnUntraced(function* ({ account, call, checkedAt }) {
-    const [usage, available] = yield* Effect.all(
-      [
-        call(`${CODEX_BASE}/usage`).pipe(Effect.flatMap(decodeCodexUsage)),
-        credits(call).pipe(
-          Effect.timeoutOption(OPTIONAL_HUB_CALL_TIMEOUT),
-          Effect.map(Option.getOrUndefined),
-          Effect.orElseSucceed(() => undefined),
-        ),
-      ],
-      { concurrency: 2 },
-    );
-    const toWindow = (window: typeof CodexWindow.Type | null | undefined) =>
-      window
-        ? {
-            usedPercent: window.used_percent,
-            resetsAt: window.reset_at ?? null,
-            ...(window.limit_window_seconds === undefined
-              ? {}
-              : { windowDurationMins: window.limit_window_seconds / 60 }),
-          }
-        : null;
-    const next = available?.[0];
-    const planType =
-      usage.plan_type ?? account.id_token?.plan_type ?? account.id_token?.chatgpt_plan_type;
-    return {
-      ...listedIdentity(account),
-      plan: codexPlanLabel(planType),
-      usageLimits: {
-        ...codexRateLimitsToLimits({
-          checkedAt,
-          snapshot: {
-            planType: planType ?? null,
-            primary: toWindow(usage.rate_limit?.primary_window),
-            secondary: toWindow(usage.rate_limit?.secondary_window),
-          },
-        }),
-        ...(available
-          ? {
-              resetCredits: {
-                availableCount: available.length,
-                ...(next
-                  ? {
-                      nextCreditId: next.id,
-                      nextExpiresAt: DateTime.formatIso(DateTime.makeUnsafe(next.expires_at)),
-                    }
-                  : {}),
-              },
-            }
-          : {}),
-      },
-    };
-  }),
-};
-
 const GROK_CLI_VERSION = "1.0.77";
 
 // Keyed by the auth-files `provider`; accounts of any other provider are skipped.
 const HUB_PROVIDERS = new Map<string, HubProvider>([
-  ["codex", CODEX_HUB],
-  [
-    "claude",
-    {
-      driver: ProviderDriverKind.make("claudeAgent"),
-      header: () => ({
-        Authorization: "Bearer $TOKEN$",
-        "anthropic-beta": "oauth-2025-04-20",
-        // The OAuth usage endpoint can return 429 without a Claude Code user agent.
-        "User-Agent": "claude-code/2.1.273",
-      }),
-      read: Effect.fnUntraced(function* ({ account, call, checkedAt }) {
-        const usage = yield* decodeClaudeUsage(
-          yield* call("https://api.anthropic.com/api/oauth/usage"),
-        );
-        const model_scoped = (usage.limits ?? []).flatMap((limit) =>
-          limit.kind === "weekly_scoped" && limit.scope?.model && typeof limit.percent === "number"
-            ? [
-                {
-                  display_name: limit.scope.model.display_name,
-                  utilization: limit.percent,
-                  resets_at: limit.resets_at ?? null,
-                },
-              ]
-            : [],
-        );
-        const rateLimits = {
-          five_hour: usage.five_hour ?? null,
-          seven_day: usage.seven_day ?? null,
-          model_scoped,
-          spend: usage.spend,
-          extra_usage: usage.extra_usage ?? null,
-        };
-        return {
-          ...listedIdentity(account),
-          plan: "Claude Subscription",
-          usageLimits: claudeUsageResponseToLimits({
-            checkedAt,
-            response: { rate_limits_available: true, rate_limits: rateLimits },
-          }).limits,
-        };
-      }),
-    },
-  ],
   [
     "xai",
     {
@@ -589,62 +476,13 @@ export const makeCliproxyApi = Effect.gen(function* () {
   });
 
   const consume = Effect.fn("CliproxyApi.consume")(function* (
-    hub: CliproxyHub,
-    accountId: string,
-    creditId: string,
+    _hub: CliproxyHub,
+    _accountId: string,
+    _creditId: string,
   ): Effect.fn.Return<ProviderConsumeResetCreditResult, UsageLimitSourceError> {
-    const operation = Effect.gen(function* () {
-      const account = (yield* authFiles(hub)).find((account) => account.id === accountId);
-      if (!account || account.disabled || account.provider !== "codex") {
-        return yield* new UsageLimitSourceError({
-          detail: "The Codex hub account is missing or disabled.",
-        });
-      }
-      const body = yield* apiCall(
-        hub,
-        account,
-        CODEX_HUB.header(account),
-        `${CREDIT_URL}/consume`,
-        {
-          redeem_request_id: yield* creditRedeemRequestId(
-            account.id_token?.chatgpt_account_id ?? account.id,
-            creditId,
-          ).pipe(Effect.provideService(Digest.Digest, digest)),
-          credit_id: creditId,
-        },
-      );
-      const response = yield* decodeConsumeResponse(body);
-      const outcome = (
-        {
-          reset: "reset",
-          nothing_to_reset: "nothingToReset",
-          no_credit: "noCredit",
-          already_redeemed: "alreadyRedeemed",
-        } as const
-      )[response.code];
-      if (outcome !== "reset" && outcome !== "alreadyRedeemed") return { outcome };
-      const cleared = yield* management(hub, "reset-quota", {
-        auth_index: account.auth_index,
-      }).pipe(Effect.result);
-      return {
-        outcome,
-        ...(cleared._tag === "Failure"
-          ? {
-              warning:
-                "Credit redeemed, but the hub cooldown could not be cleared. Routing may resume after its cooldown expires.",
-            }
-          : {}),
-      } as const;
+    return yield* new UsageLimitSourceError({
+      detail: "Codex reset credits are not supported.",
     });
-    return yield* operation.pipe(
-      Effect.mapError((error) =>
-        isUsageLimitSourceError(error)
-          ? error
-          : new UsageLimitSourceError({
-              detail: "The hub returned an unexpected reset-credit response.",
-            }),
-      ),
-    );
   });
   return { readAccounts, consume };
 });

@@ -3,15 +3,7 @@ import type { TranscriptUsageFormat } from "@t3tools/provider-core/server/usage"
 import { piUsageFormat } from "@t3tools/provider-pi/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 
-import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";
-import { codexUsageFormat } from "../provider/Drivers/codexUsage.ts";
-
-export const TEST_FORMATS: Record<
-  "claude" | "codex" | "grok" | "pi",
-  TranscriptUsageFormat<unknown>
-> = {
-  claude: claudeUsageFormat,
-  codex: codexUsageFormat,
+export const TEST_FORMATS: Record<"grok" | "pi", TranscriptUsageFormat<unknown>> = {
   grok: grokUsageFormat,
   pi: piUsageFormat,
 };

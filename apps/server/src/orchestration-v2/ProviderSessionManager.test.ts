@@ -50,10 +50,7 @@ import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import {
-  CodexProviderCapabilitiesV2,
-  normalizeCodexThreadLoadModelSelection,
-} from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilitiesV2 } from "./testkit/TestCapabilities.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -4086,10 +4083,6 @@ it.effect(
 
 it.effect.each([
   { name: "default load key", normalizeThreadLoadModelSelection: undefined },
-  {
-    name: "Codex load key",
-    normalizeThreadLoadModelSelection: normalizeCodexThreadLoadModelSelection,
-  },
 ])(
   "ProviderSessionManagerV2 opens one shared runtime, broadcasts events, and detaches threads independently ($name)",
   ({ normalizeThreadLoadModelSelection }) =>

@@ -151,37 +151,10 @@ describe("large usage records", () => {
     ]);
   });
 
-  it("keeps usage after large Claude tool input, including fast-mode cost and dedupe metadata", async () => {
-    const result = await scan([claude()], "claude");
-    expect(result.records).toEqual([
-      {
-        provider: "claude",
-        timestampMs: Date.parse(timestamp),
-        sessionId: "s1",
-        model: "claude-fable-5",
-        totals: {
-          uncachedInputTokens: 100,
-          outputTokens: 99,
-          cachedInputTokens: 20,
-          cacheCreationTokens: 5,
-          reasoningTokens: 0,
-        },
-        reportedCostUsd: 0.25,
-        speed: "fast",
-        dedupeKey: "m1:r-m1",
-      },
-    ]);
-  });
-
-  it.each(["codex", "grok"] as const)(
+  it.each(["grok"] as const)(
     "matches ordinary %s records with large irrelevant fields in either order",
     async (provider) => {
-      const small =
-        provider === "codex"
-          ? codex
-          : provider === "grok"
-            ? [grok]
-            : [{ ...claude(), message: { ...claude().message, content: [] } }];
+      const small = [grok];
       const expected = await scan(small, provider, "small");
       for (const first of [true, false]) {
         const large = small.map((record) =>
@@ -193,16 +166,4 @@ describe("large usage records", () => {
       }
     },
   );
-
-  it("does not count usage-looking text or nested objects inside tool output", async () => {
-    const result = await scan(
-      [
-        { type: "user", padding: content, toolOutput: claude() },
-        { padding: content, message: { content: JSON.stringify(claude()) } },
-        { type: "assistant", timestamp, message: { model: "claude-fable-5", content: [claude()] } },
-      ],
-      "claude",
-    );
-    expect(result.records).toEqual([]);
-  });
 });
