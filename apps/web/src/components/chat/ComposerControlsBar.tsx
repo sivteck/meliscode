@@ -3,9 +3,11 @@ import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, GitForkIcon, MapIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl } from "./ComposerControl";
+import type { CouncilMode } from "./composerSend.logic";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   ComposerFooterModeControls,
   ComposerModelPicker,
@@ -72,6 +74,9 @@ export function ComposerControlsBar(props: {
   isSendBusy: boolean;
   multipleModelsEnabled: boolean;
   multipleModelSelections: ChatComposerProps["multipleModelSelections"];
+  councilMode: CouncilMode;
+  canUseWorktreeCouncil: boolean;
+  onCouncilModeChange: ((mode: CouncilMode) => void) | undefined;
   onMultipleModelSelectionsChange: ChatComposerProps["onMultipleModelSelectionsChange"];
   selectedModelSelection: ModelSelection;
   onProviderModelSelect: ChatComposerProps["onProviderModelSelect"];
@@ -116,6 +121,9 @@ export function ComposerControlsBar(props: {
     isSendBusy,
     multipleModelsEnabled,
     multipleModelSelections,
+    councilMode,
+    canUseWorktreeCouncil,
+    onCouncilModeChange,
     onMultipleModelSelectionsChange,
     selectedModelSelection,
     onProviderModelSelect,
@@ -248,6 +256,44 @@ export function ComposerControlsBar(props: {
       onOpenProviderSetup={onOpenProviderSetup}
     />
   );
+  const showCouncilModeToggle =
+    routeKind === "draft" &&
+    multipleModelSelections !== null &&
+    multipleModelSelections.length > 0 &&
+    onCouncilModeChange !== undefined;
+  const isPlanCouncil = councilMode === "plan";
+  const councilToggle = showCouncilModeToggle ? (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <ComposerControl
+            type="button"
+            size={controlSize}
+            disabled={!canUseWorktreeCouncil && isPlanCouncil}
+            onClick={() => {
+              onCouncilModeChange(isPlanCouncil ? "worktree" : "plan");
+            }}
+            data-council-mode={councilMode}
+            className="shrink-0"
+          >
+            {isPlanCouncil ? (
+              <MapIcon className="size-3.5 shrink-0" />
+            ) : (
+              <GitForkIcon className="size-3.5 shrink-0" />
+            )}
+            <span>{isPlanCouncil ? gt`Plan` : gt`Code`}</span>
+          </ComposerControl>
+        }
+      />
+      <TooltipPopup side="top">
+        {isPlanCouncil
+          ? canUseWorktreeCouncil
+            ? gt`Plan council: read-only in shared workspace (no worktrees). Click for Code (isolated worktrees).`
+            : gt`Plan council: read-only in shared workspace (Code council requires a Git project).`
+          : gt`Code council: each model runs in its own isolated Git worktree. Click for Plan (no worktrees).`}
+      </TooltipPopup>
+    </Tooltip>
+  ) : null;
   return showProviderUnavailable ? (
     <ComposerControl
       type="button"
@@ -266,6 +312,7 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      {councilToggle}
 
       <>
         {restingBlockDefs.map((def, index) => {

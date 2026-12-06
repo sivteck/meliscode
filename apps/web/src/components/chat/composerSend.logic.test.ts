@@ -95,4 +95,25 @@ describe("multipleModelSendBlock", () => {
   ])("needs a new Git thread with a branch and models (%o)", (override) => {
     expect(multipleModelSendBlock({ ...ready, ...override })).toBe("needs-new-git-thread");
   });
+
+  it("lets plan council start without a Git repo or worktree bootstrap", () => {
+    expect(
+      multipleModelSendBlock({
+        ...ready,
+        councilMode: "plan",
+        serverSupportsWorktreeBootstrap: false,
+        isGitRepo: false,
+        branch: null,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([{ isLocalDraftThread: false }, { selectionCount: 0 }])(
+    "plan council requires a new draft thread and models (%o)",
+    (override) => {
+      expect(multipleModelSendBlock({ ...ready, councilMode: "plan", ...override })).toBe(
+        "needs-new-thread",
+      );
+    },
+  );
 });

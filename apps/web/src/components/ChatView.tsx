@@ -457,7 +457,12 @@ import {
 } from "./chat/useSystemComposerBanners";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
-import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
+import {
+  draftCouncilModeAtom,
+  draftFanoutSelectionsAtom,
+  draftSendState,
+} from "./chat/chatViewSend";
+import type { CouncilMode } from "./chat/composerSend.logic";
 import {
   isCompactCommandMessage,
   type LocalThreadErrorEntry,
@@ -907,8 +912,10 @@ export default function ChatView(props: ChatViewProps) {
   const composerExpandedHeightRef = useRef(0);
   const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
+  const councilModeAtom = draftCouncilModeAtom(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
   const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
+  const explicitCouncilMode = useAtomValue(councilModeAtom);
   const setMultipleModelSelections = (
     selections: SetStateAction<ReadonlyArray<ModelSelection> | null>,
   ) => {
@@ -917,6 +924,9 @@ export default function ChatView(props: ChatViewProps) {
     );
   };
   const setMultipleModelSelectionsStable = useStableCallback(setMultipleModelSelections);
+  const setCouncilModeStable = useStableCallback((mode: CouncilMode) => {
+    appAtomRegistry.set(councilModeAtom, mode);
+  });
   const feedbackUploadsInFlightRef = useRef(new Set<string>());
 
   const terminalUiState = {
@@ -2037,6 +2047,11 @@ export default function ChatView(props: ChatViewProps) {
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
+  const canUseWorktreeCouncil =
+    isGitRepo && serverConfig?.environment.capabilities.requiredWorktreeBootstrap === true;
+  const councilMode: CouncilMode = !canUseWorktreeCouncil
+    ? "plan"
+    : (explicitCouncilMode ?? "worktree");
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
     isGitRepo ||
@@ -3316,6 +3331,7 @@ export default function ChatView(props: ChatViewProps) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    councilMode,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
@@ -4107,10 +4123,10 @@ export default function ChatView(props: ChatViewProps) {
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
-                                supportsMultipleModels={
-                                  serverConfig?.environment.capabilities
-                                    .requiredWorktreeBootstrap === true
-                                }
+                                supportsMultipleModels
+                                councilMode={councilMode}
+                                canUseWorktreeCouncil={canUseWorktreeCouncil}
+                                onCouncilModeChange={setCouncilModeStable}
                                 onMultipleModelSelectionsChange={setMultipleModelSelectionsStable}
                                 composerRef={composerRef}
                                 composerDraftTarget={composerDraftTarget}
@@ -4284,7 +4300,9 @@ export default function ChatView(props: ChatViewProps) {
                             {showComposerContextStrip && (
                               <div className="pointer-events-auto">
                                 <BranchToolbar
-                                  forceNewWorktree={multipleModelSelections !== null}
+                                  forceNewWorktree={
+                                    multipleModelSelections !== null && councilMode === "worktree"
+                                  }
                                   ref={branchToolbarRef}
                                   environmentId={activeThread.environmentId}
                                   threadId={activeThread.id}
@@ -4381,7 +4399,7 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
-                  forceNewWorktree={multipleModelSelections !== null}
+                  forceNewWorktree={multipleModelSelections !== null && councilMode === "worktree"}
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}
                   projectId={detailsProjectId}

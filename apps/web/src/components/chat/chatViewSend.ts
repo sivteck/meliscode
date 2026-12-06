@@ -51,11 +51,15 @@ import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
 import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import type { CouncilMode } from "./composerSend.logic";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
 export const draftFanoutSelectionsAtom = Atom.family((_routeKey: string) =>
   Atom.make<ReadonlyArray<ModelSelection> | null>(null).pipe(Atom.keepAlive),
+);
+export const draftCouncilModeAtom = Atom.family((_routeKey: string) =>
+  Atom.make<CouncilMode | null>(null).pipe(Atom.keepAlive),
 );
 const draftSendStateByRouteKey = new Map<
   string,

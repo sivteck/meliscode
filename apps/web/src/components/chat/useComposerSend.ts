@@ -114,6 +114,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { environmentPresentations } from "../../state/presentation";
 import {
   approvalRedirectNotice,
+  type CouncilMode,
   composerDraftContentChanged,
   loadBalancingSendWarning,
   multipleModelSendBlock,
@@ -236,6 +237,7 @@ interface ComposerSendInput {
   readonly knownIsGitRepo: boolean | undefined;
   readonly phase: SessionPhase;
   readonly runtimeMode: RuntimeMode;
+  readonly councilMode: CouncilMode;
   readonly sendEnvMode: DraftThreadEnvMode;
   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
@@ -340,6 +342,7 @@ export function useComposerSend(input: ComposerSendInput) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    councilMode,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
@@ -424,6 +427,7 @@ export function useComposerSend(input: ComposerSendInput) {
     composerRef,
     promptRef,
     runtimeMode,
+    councilMode,
     startFromOrigin,
     worktreeRepositories,
     resetLocalDispatch,
@@ -792,6 +796,7 @@ export function useComposerSend(input: ComposerSendInput) {
             isLocalDraftThread,
             isGitRepo,
             branch: activeThreadBranch,
+            councilMode,
           });
     if (multipleModelBlock === "server-outdated") {
       setThreadError(
@@ -807,6 +812,18 @@ export function useComposerSend(input: ComposerSendInput) {
           title: m(msg("Choose models and a base branch")),
           description: m(
             msg("Multiple models need a new thread in a Git project. Each gets its own worktree."),
+          ),
+        }),
+      );
+      return;
+    }
+    if (multipleModelBlock === "needs-new-thread") {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(msg("Choose models in a new thread")),
+          description: m(
+            msg("Plan council needs a new thread with at least one model selected."),
           ),
         }),
       );
@@ -1458,7 +1475,7 @@ export function useComposerSend(input: ComposerSendInput) {
       await sendToMultipleModels({
         threadId: threadIdForSend,
         project: activeProject,
-        branch: activeThreadBranch!,
+        branch: activeThreadBranch,
         selections: multipleModelSelections,
         targets: multipleTargets,
         sendSnapshot,

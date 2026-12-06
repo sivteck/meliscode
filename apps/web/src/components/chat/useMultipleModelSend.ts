@@ -44,6 +44,7 @@ import {
   startFanoutThread,
 } from "./chatViewSend";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
+import type { CouncilMode } from "./composerSend.logic";
 
 interface MultipleModelSendInput {
   readonly environmentId: EnvironmentId;
@@ -54,6 +55,7 @@ interface MultipleModelSendInput {
   readonly composerRef: ComposerHandleRef;
   readonly promptRef: { current: string };
   readonly runtimeMode: RuntimeMode;
+  readonly councilMode: CouncilMode;
   readonly startFromOrigin: boolean;
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
   readonly resetLocalDispatch: ReturnType<typeof useLocalDispatchState>["resetLocalDispatch"];
@@ -75,6 +77,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     composerRef,
     promptRef,
     runtimeMode,
+    councilMode,
     startFromOrigin,
     worktreeRepositories,
     resetLocalDispatch,
@@ -106,7 +109,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
   }: {
     readonly threadId: ThreadId;
     readonly project: EnvironmentProject;
-    readonly branch: string;
+    readonly branch: string | null;
     readonly selections: ReadonlyArray<ModelSelection>;
     readonly targets: ReadonlyArray<MultipleModelTarget>;
     readonly sendSnapshot: ComposerSendSnapshot;
@@ -172,6 +175,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
             model: target.selection.model,
             uncertainSubmissions: uncertainSubmissionsRef.current,
             start: (targetThreadId) => {
+              const isPlanCouncil = councilMode === "plan";
+              const interactionMode = isPlanCouncil ? "plan" : DEFAULT_INTERACTION_MODE;
               return startThreadTurn({
                 environmentId,
                 input: {
@@ -188,26 +193,30 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   modelSelection: target.selection,
                   titleSeed: title,
                   runtimeMode,
-                  interactionMode: DEFAULT_INTERACTION_MODE,
+                  interactionMode,
                   bootstrap: {
                     createThread: {
                       projectId: project.id,
                       title,
                       modelSelection: target.selection,
                       runtimeMode,
-                      interactionMode: DEFAULT_INTERACTION_MODE,
-                      branch,
+                      interactionMode,
+                      branch: branch ?? null,
                       worktreePath: null,
                       createdAt: createdAt,
                     },
-                    prepareWorktree: {
-                      projectCwd: project.workspaceRoot,
-                      baseBranch: branch,
-                      requireWorktree: true,
-                      ...(startFromOrigin ? { startFromOrigin: true } : {}),
-                      ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
-                    },
-                    runSetupScript: true,
+                    ...(!isPlanCouncil && branch
+                      ? {
+                          prepareWorktree: {
+                            projectCwd: project.workspaceRoot,
+                            baseBranch: branch,
+                            requireWorktree: true,
+                            ...(startFromOrigin ? { startFromOrigin: true } : {}),
+                            ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
+                          },
+                          runSetupScript: true,
+                        }
+                      : {}),
                   },
                   createdAt: createdAt,
                 },

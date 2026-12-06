@@ -75,9 +75,12 @@ export function loadBalancingSendWarning(
   };
 }
 
+export type CouncilMode = "plan" | "worktree";
+
 /**
- * Why a multiple-model send cannot start: the server predates worktree bootstrap, or the
- * draft is not a new thread on a Git branch with at least one model.
+ * Why a multiple-model send cannot start: in worktree (Code) mode the server must support
+ * worktree bootstrap and the draft must be a new Git thread on a branch; in plan mode any
+ * new draft with at least one model can run read-only in the shared workspace.
  */
 export function multipleModelSendBlock(input: {
   readonly selectionCount: number;
@@ -85,7 +88,14 @@ export function multipleModelSendBlock(input: {
   readonly isLocalDraftThread: boolean;
   readonly isGitRepo: boolean;
   readonly branch: string | null;
-}): "server-outdated" | "needs-new-git-thread" | null {
+  readonly councilMode?: CouncilMode;
+}): "server-outdated" | "needs-new-git-thread" | "needs-new-thread" | null {
+  if (input.councilMode === "plan") {
+    if (!input.isLocalDraftThread || input.selectionCount === 0) {
+      return "needs-new-thread";
+    }
+    return null;
+  }
   if (!input.serverSupportsWorktreeBootstrap) return "server-outdated";
   if (
     !input.isLocalDraftThread ||

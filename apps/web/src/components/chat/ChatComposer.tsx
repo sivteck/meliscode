@@ -325,6 +325,7 @@ import {
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
+import type { CouncilMode } from "./composerSend.logic";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
@@ -425,6 +426,9 @@ export interface ChatComposerProps {
   draftId: DraftId | null;
   multipleModelSelections: ReadonlyArray<ModelSelection> | null;
   supportsMultipleModels: boolean;
+  councilMode?: CouncilMode;
+  canUseWorktreeCouncil?: boolean;
+  onCouncilModeChange?: (mode: CouncilMode) => void;
   onMultipleModelSelectionsChange: React.Dispatch<
     React.SetStateAction<ReadonlyArray<ModelSelection> | null>
   >;
@@ -584,6 +588,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     draftId,
     multipleModelSelections,
     supportsMultipleModels,
+    councilMode = "worktree",
+    canUseWorktreeCouncil = true,
+    onCouncilModeChange,
     onMultipleModelSelectionsChange: setMultipleModelSelections,
     activeThreadId,
     activeThread,
@@ -2781,6 +2788,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         isSendBusy={isSendBusy}
         multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
         multipleModelSelections={multipleModelSelections}
+        councilMode={councilMode}
+        canUseWorktreeCouncil={canUseWorktreeCouncil}
+        onCouncilModeChange={onCouncilModeChange}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
         onProviderModelSelect={onProviderModelSelect}
