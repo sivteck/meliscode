@@ -91,6 +91,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/diffs": FileDiffIcon,
   "/settings/projects": PanelsTopLeftIcon,
   "/settings/keybindings": KeyboardIcon,
+  "/settings/environments": ServerIcon,
   "/settings/providers": BotIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/about": InfoIcon,

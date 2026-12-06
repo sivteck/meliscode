@@ -23,6 +23,7 @@ import { Route as ChatSettingsOpenSourceLicensesRouteImport } from './routes/_ch
 import { Route as ChatSettingsMaintenanceRouteImport } from './routes/_chat.settings.maintenance'
 import { Route as ChatSettingsKeybindingsRouteImport } from './routes/_chat.settings.keybindings'
 import { Route as ChatSettingsGeneralRouteImport } from './routes/_chat.settings.general'
+import { Route as ChatSettingsEnvironmentsRouteImport } from './routes/_chat.settings.environments'
 import { Route as ChatSettingsDiffsRouteImport } from './routes/_chat.settings.diffs'
 import { Route as ChatSettingsChatRouteImport } from './routes/_chat.settings.chat'
 import { Route as ChatSettingsAppearanceRouteImport } from './routes/_chat.settings.appearance'
@@ -101,6 +102,12 @@ const ChatSettingsGeneralRoute = ChatSettingsGeneralRouteImport.update({
   path: '/general',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
+const ChatSettingsEnvironmentsRoute =
+  ChatSettingsEnvironmentsRouteImport.update({
+    id: '/environments',
+    path: '/environments',
+    getParentRoute: () => ChatSettingsRoute,
+  } as any)
 const ChatSettingsDiffsRoute = ChatSettingsDiffsRouteImport.update({
   id: '/diffs',
   path: '/diffs',
@@ -145,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/settings/chat': typeof ChatSettingsChatRoute
   '/settings/diffs': typeof ChatSettingsDiffsRoute
+  '/settings/environments': typeof ChatSettingsEnvironmentsRoute
   '/settings/general': typeof ChatSettingsGeneralRoute
   '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
   '/settings/maintenance': typeof ChatSettingsMaintenanceRoute
@@ -166,6 +174,7 @@ export interface FileRoutesByTo {
   '/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/settings/chat': typeof ChatSettingsChatRoute
   '/settings/diffs': typeof ChatSettingsDiffsRoute
+  '/settings/environments': typeof ChatSettingsEnvironmentsRoute
   '/settings/general': typeof ChatSettingsGeneralRoute
   '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
   '/settings/maintenance': typeof ChatSettingsMaintenanceRoute
@@ -189,6 +198,7 @@ export interface FileRoutesById {
   '/_chat/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/_chat/settings/chat': typeof ChatSettingsChatRoute
   '/_chat/settings/diffs': typeof ChatSettingsDiffsRoute
+  '/_chat/settings/environments': typeof ChatSettingsEnvironmentsRoute
   '/_chat/settings/general': typeof ChatSettingsGeneralRoute
   '/_chat/settings/keybindings': typeof ChatSettingsKeybindingsRoute
   '/_chat/settings/maintenance': typeof ChatSettingsMaintenanceRoute
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/chat'
     | '/settings/diffs'
+    | '/settings/environments'
     | '/settings/general'
     | '/settings/keybindings'
     | '/settings/maintenance'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/chat'
     | '/settings/diffs'
+    | '/settings/environments'
     | '/settings/general'
     | '/settings/keybindings'
     | '/settings/maintenance'
@@ -255,6 +267,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/appearance'
     | '/_chat/settings/chat'
     | '/_chat/settings/diffs'
+    | '/_chat/settings/environments'
     | '/_chat/settings/general'
     | '/_chat/settings/keybindings'
     | '/_chat/settings/maintenance'
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsGeneralRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
+    '/_chat/settings/environments': {
+      id: '/_chat/settings/environments'
+      path: '/environments'
+      fullPath: '/settings/environments'
+      preLoaderRoute: typeof ChatSettingsEnvironmentsRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
     '/_chat/settings/diffs': {
       id: '/_chat/settings/diffs'
       path: '/diffs'
@@ -421,6 +441,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsAppearanceRoute: typeof ChatSettingsAppearanceRoute
   ChatSettingsChatRoute: typeof ChatSettingsChatRoute
   ChatSettingsDiffsRoute: typeof ChatSettingsDiffsRoute
+  ChatSettingsEnvironmentsRoute: typeof ChatSettingsEnvironmentsRoute
   ChatSettingsGeneralRoute: typeof ChatSettingsGeneralRoute
   ChatSettingsKeybindingsRoute: typeof ChatSettingsKeybindingsRoute
   ChatSettingsMaintenanceRoute: typeof ChatSettingsMaintenanceRoute
@@ -435,6 +456,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsAppearanceRoute: ChatSettingsAppearanceRoute,
   ChatSettingsChatRoute: ChatSettingsChatRoute,
   ChatSettingsDiffsRoute: ChatSettingsDiffsRoute,
+  ChatSettingsEnvironmentsRoute: ChatSettingsEnvironmentsRoute,
   ChatSettingsGeneralRoute: ChatSettingsGeneralRoute,
   ChatSettingsKeybindingsRoute: ChatSettingsKeybindingsRoute,
   ChatSettingsMaintenanceRoute: ChatSettingsMaintenanceRoute,

@@ -258,7 +258,7 @@ const PUBLISH_PROVIDER_OPTIONS = sourceControlClients.definitions.map((definitio
 function publishProviderOption(provider: SourceControlProviderKind) {
   return (
     PUBLISH_PROVIDER_OPTIONS.find((option) => option.value === provider) ??
-    PUBLISH_PROVIDER_OPTIONS[0]!
+    PUBLISH_PROVIDER_OPTIONS[0]
   );
 }
 
@@ -555,15 +555,16 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const publishRepositoryPrefill = publishAccount ? `${publishAccount}/` : "";
   const publishRepository = publishRepositoryOverride ?? publishRepositoryPrefill;
   const currentPublishProvider = publishProviderOption(publishProvider);
-  const publishHost = currentPublishProvider.definition.publishHost(
-    Option.getOrNull(
-      sourceControlDiscovery.data?.sourceControlProviders.find(
-        (provider) => provider.kind === publishProvider,
-      )?.auth.host ?? Option.none(),
-    ),
-  );
-  const publishPathPlaceholder = currentPublishProvider.pathPlaceholder;
-  const publishProviderLabel = currentPublishProvider.label;
+  const publishHost =
+    currentPublishProvider?.definition.publishHost(
+      Option.getOrNull(
+        sourceControlDiscovery.data?.sourceControlProviders.find(
+          (provider) => provider.kind === publishProvider,
+        )?.auth.host ?? Option.none(),
+      ),
+    ) ?? "";
+  const publishPathPlaceholder = currentPublishProvider?.pathPlaceholder ?? "";
+  const publishProviderLabel = currentPublishProvider?.label ?? "";
   const publishedProvider = publishResult
     ? publishProviderOption(publishResult.repository.provider)
     : null;
@@ -745,7 +746,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               </label>
               <div className="flex items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
                 <span className="flex shrink-0 items-center gap-1.5 border-r border-input bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground">
-                  <currentPublishProvider.Icon className="size-3.5" />
+                  {currentPublishProvider ? <currentPublishProvider.Icon className="size-3.5" /> : null}
                   {publishHost}/
                 </span>
                 <input
