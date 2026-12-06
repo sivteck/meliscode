@@ -51,7 +51,10 @@ import {
 import { EnvironmentSigningKey } from "../cloud/environmentKeys.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
+const isSnoozed = (
+  thread: { readonly snoozedUntil?: DateTime.Utc | null | undefined },
+  nowMs: number,
+): boolean => thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs;
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 

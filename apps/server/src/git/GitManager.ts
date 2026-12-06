@@ -89,8 +89,6 @@ import {
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import * as PullRequestService from "../pullRequest/PullRequestService.ts";
-import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
@@ -238,14 +236,6 @@ export class GitManager extends Context.Service<
       readonly branch: string;
       readonly url: string;
     }) => Effect.Effect<boolean>;
-    /**
-     * A pull request's detail, read again when its cached head is one this checkout's own push
-     * left behind. A shell `git push` clears no cache, but it moves the remote-tracking ref.
-     */
-    readonly pullRequestDetail: (input: {
-      readonly cwd: string;
-      readonly reference: PullRequestRef;
-    }) => Effect.Effect<PullRequestDetail, PullRequestService.PullRequestError>;
     readonly invalidateLocalStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateRemoteStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
@@ -928,7 +918,6 @@ export const make = Effect.gen(function* () {
     );
   });
   const serverSettingsService = yield* ServerSettings.ServerSettingsService;
-  const pullRequests = yield* PullRequestService.PullRequestService;
   const threads = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const projectSettingsFor = Effect.fnUntraced(function* (input: {
@@ -3528,51 +3517,14 @@ export const make = Effect.gen(function* () {
     const notDrafted =
       input.draft === true && !openedAsDraft ? yield* draftOpened(input, opened) : undefined;
     const result = notDrafted === undefined ? opened : { ...opened, notDrafted };
-    if (input.labels === undefined) return result;
-    const project = yield* projects.getShell(input.projectId).pipe(
-      Effect.map(Option.getOrUndefined),
-      Effect.orElseSucceed(() => undefined),
-    );
-    const key = createdPullRequestKey({ pr: result }, project?.repositoryIdentity);
-    const labelsAdded =
-      key !== null &&
-      (yield* pullRequests
-        .setLabels({ projectId: input.projectId, ...key, labels: input.labels, applied: true })
-        .pipe(
-          Effect.as(true),
-          Effect.catch((cause) =>
-            Effect.logWarning("GitManager.createPullRequest labels failed", {
-              errorTag: cause._tag,
-            }).pipe(Effect.as(false)),
-          ),
-        ));
-    return { ...result, labelsAdded };
+    return result;
   });
 
-  /**
-   * Makes the pull request a draft, and answers why when it is not one. A host with no draft
-   * conversion, such as Forgejo or Bitbucket, always answers why.
-   */
-  const draftOpened = Effect.fn("GitManager.draftOpened")(
-    function* (
-      input: { readonly cwd: string; readonly projectId: ProjectId },
-      result: GitCreatePullRequestResult,
-    ) {
-      const project = yield* projects.getShell(input.projectId).pipe(
-        Effect.map(Option.getOrUndefined),
-        Effect.orElseSucceed(() => undefined),
-      );
-      const key = createdPullRequestKey({ pr: result }, project?.repositoryIdentity);
-      if (key === null) return "The host does not list it yet.";
-      const ref = { projectId: input.projectId, ...key };
-      const isDraft =
-        result.status === "opened_existing" &&
-        (yield* pullRequests.summary({ ...ref, allowStale: false })).isDraft;
-      if (!isDraft) yield* pullRequests.runAction({ ...ref, action: "draft" });
-      return undefined;
-    },
-    (effect) => effect.pipe(Effect.catch((cause) => Effect.succeed(cause.message))),
-  );
+  const draftOpened = (
+    _input: { readonly cwd: string; readonly projectId: ProjectId },
+    _result: GitCreatePullRequestResult,
+  ): Effect.Effect<string | undefined> =>
+    Effect.succeed("Pull requests are not supported in MelisCode.");
 
   const localStatus: GitManager["Service"]["localStatus"] = Effect.fn("localStatus")(
     function* (input, options) {
@@ -4020,26 +3972,6 @@ export const make = Effect.gen(function* () {
     },
     Effect.orElseSucceed(() => false),
   );
-
-  const pullRequestDetail: GitManager["Service"]["pullRequestDetail"] = Effect.fn(
-    "GitManager.pullRequestDetail",
-  )(function* ({ cwd, reference }) {
-    const startedAt = yield* Clock.currentTimeMillis;
-    // Agents pin merges to this headSha, so it must not come from a stale snapshot.
-    const read = pullRequests.detail({ ...reference, allowStale: false });
-    const detail = yield* read;
-    if (
-      detail.state !== "open" ||
-      detail.headSha === undefined ||
-      detail.observedAt === undefined ||
-      detail.observedAt >= startedAt ||
-      !(yield* remoteBranchLeftCommit(cwd, detail.headBranch, detail.headSha))
-    ) {
-      return detail;
-    }
-    yield* pullRequests.invalidate({ reference });
-    return yield* read;
-  });
 
   const invalidateLocalStatus: GitManager["Service"]["invalidateLocalStatus"] = Effect.fn(
     "invalidateLocalStatus",
@@ -4886,7 +4818,6 @@ export const make = Effect.gen(function* () {
     status,
     branchPullRequest,
     checkedOutPullRequest,
-    pullRequestDetail,
     invalidateLocalStatus,
     invalidateRemoteStatus,
     invalidateStatus,
