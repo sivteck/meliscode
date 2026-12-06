@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MelisCode — A Minimalistic Coding Agent GUI</title>
+    <meta
+      name="description"
+      content="Melis (மெலிஸ்) — Tamil for Lean. A stripped, local-first fork of T3 Code for Pi and Antigravity over localhost, LAN, or WireGuard."
+    />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta property="og:title" content="MelisCode — Lean Coding Agent GUI" />
+    <meta
+      property="og:description"
+      content="Minimalistic fork of T3 Code for Pi (native RPC) and Antigravity (ACP). LAN/WireGuard only, zero telemetry, isolated ~/.meliscode."
+    />
+    <meta property="og:image" content="./logo.png" />
+    <style>
+      :root {
+        --bg: #080a10;
+        --bg-elevated: #0f131d;
+        --bg-card: #121723;
+        --border: rgba(148, 175, 210, 0.14);
+        --border-strong: rgba(110, 231, 183, 0.32);
+        --text: #eef2f7;
+        --muted: #98a3b8;
+        --teal: #5eead4;
+        --gold: #f6e08c;
+        --indigo: #1b223d;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(60rem 36rem at 50% -10rem, rgba(45, 212, 191, 0.12), transparent 65%),
+          radial-gradient(40rem 28rem at 82% 8%, rgba(246, 224, 140, 0.06), transparent 60%),
+          var(--bg);
+        line-height: 1.6;
+      }
+
+      a {
+        color: var(--teal);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+        color: var(--text);
+      }
+
+      .brand img {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+      }
+
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        font-size: 14px;
+      }
+
+      nav a {
+        color: var(--muted);
+      }
+
+      nav a:hover {
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      .hero {
+        padding: 68px 0 48px;
+        text-align: center;
+      }
+
+      .hero-logo {
+        width: 88px;
+        height: 88px;
+        border-radius: 22px;
+        box-shadow:
+          0 0 0 1px rgba(94, 234, 212, 0.25),
+          0 16px 48px rgba(13, 148, 136, 0.22);
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(18, 23, 35, 0.8);
+        color: var(--gold);
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+
+      h1 {
+        margin: 0 0 14px;
+        font-size: clamp(2.2rem, 5vw, 3.3rem);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+
+      .subtitle {
+        max-width: 620px;
+        margin: 0 auto 32px;
+        color: var(--muted);
+        font-size: 17px;
+      }
+
+      .install-box {
+        max-width: 720px;
+        margin: 0 auto 18px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        text-align: left;
+      }
+
+      .install-box code {
+        font-family: var(--mono);
+        font-size: 13.5px;
+        color: var(--text);
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+
+      .install-box .prompt {
+        color: var(--teal);
+        user-select: none;
+        margin-right: 8px;
+      }
+
+      .copy-btn {
+        flex-shrink: 0;
+        background: rgba(94, 234, 212, 0.12);
+        color: var(--teal);
+        border: 1px solid rgba(94, 234, 212, 0.3);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        font-family: var(--sans);
+        transition: background 0.15s ease;
+      }
+
+      .copy-btn:hover {
+        background: rgba(94, 234, 212, 0.22);
+      }
+
+      .hero-meta {
+        color: var(--muted);
+        font-size: 13.5px;
+        margin-bottom: 28px;
+      }
+
+      .hero-meta code {
+        font-family: var(--mono);
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.06);
+        padding: 2px 6px;
+        border-radius: 5px;
+        font-size: 12.5px;
+      }
+
+      .actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        border: 1px solid var(--border);
+        background: var(--bg-card);
+        color: var(--text);
+      }
+
+      .btn:hover {
+        border-color: var(--border-strong);
+        text-decoration: none;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, rgba(45, 212, 191, 0.2), rgba(246, 224, 140, 0.14));
+        border-color: var(--border-strong);
+      }
+
+      section {
+        padding: 40px 0;
+      }
+
+      h2 {
+        margin: 0 0 20px;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+      }
+
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 15.5px;
+        color: var(--text);
+      }
+
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--bg-card);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      td:first-child {
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      td code {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        color: var(--teal);
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .stat {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+      }
+
+      .stat strong {
+        display: block;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+        color: var(--gold);
+      }
+
+      .stat span {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      footer {
+        margin-top: 32px;
+        padding: 28px 0 48px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+
+      @media (max-width: 600px) {
+        .install-box {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .copy-btn {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./">
+          <img src="./logo.png" alt="MelisCode logo" />
+          <span>MelisCode</span>
+        </a>
+        <nav>
+          <a href="#features">Features</a>
+          <a href="#differences">Differences</a>
+          <a href="https://github.com/sivteck/meliscode/releases">Releases</a>
+          <a href="https://github.com/sivteck/meliscode">GitHub</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <img class="hero-logo" src="./logo.png" alt="MelisCode" />
+          <div>
+            <span class="eyebrow">Melis &middot; மெலிஸ் &middot; Tamil for &ldquo;Lean&rdquo;</span>
+          </div>
+          <h1>A lean, local-first GUI for coding agents</h1>
+          <p class="subtitle">
+            A minimalistic fork of T3 Code stripped down to what matters:
+            <strong>Pi</strong> (native RPC) and <strong>Antigravity</strong> (ACP),
+            Plan &amp; Code Council, Sidechat, local Git patches, and direct LAN / WireGuard access.
+          </p>
+
+          <div class="install-box">
+            <code id="install-cmd"
+              ><span class="prompt">$</span>curl -fsSL
+              https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh</code
+            >
+            <button class="copy-btn" type="button" id="copy-btn">Copy</button>
+          </div>
+          <p class="hero-meta">
+            Debian, Ubuntu, Arch Linux, Alpine &amp; macOS (Node 22+) &middot; Run
+            <code>meliscode</code> on port <code>3772</code> or
+            <code>MELISCODE_HOST=0.0.0.0 meliscode</code> for LAN / WireGuard.
+          </p>
+
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/sivteck/meliscode/releases/latest">
+              Download Release
+            </a>
+            <a class="btn" href="https://github.com/sivteck/meliscode">View Source on GitHub</a>
+          </div>
+        </section>
+
+        <section id="features">
+          <h2>Built for speed, stripped of bloat</h2>
+          <div class="grid">
+            <article class="card">
+              <h3>Pi &amp; Antigravity Only</h3>
+              <p>
+                First-class Pi (native RPC) and Antigravity (ACP) support with sign-in, token
+                limits, and usage tracking—without seven unused provider stacks.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Plan &amp; Code Council</h3>
+              <p>
+                Send a prompt to multiple models in parallel: read-only <strong>Plan</strong> mode
+                in your shared workspace (no worktrees) or <strong>Code</strong> mode with isolated
+                Git worktrees.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Sidechat &amp; Context Handoff</h3>
+              <p>
+                Explore tangents in Sidechat and pull useful answers back into your main thread, or
+                hand off clean context between threads.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Local Git Diffs &amp; Patches</h3>
+              <p>
+                Review diffs and files locally, copy Git patches to your clipboard, or download
+                <code>.patch</code> files—no GitHub/forge coupling.
+              </p>
+            </article>
+            <article class="card">
+              <h3>LAN &amp; WireGuard Only</h3>
+              <p>
+                Zero telemetry, zero cloud relays, zero Tailscale or preview tunnels. Runs cleanly
+                on localhost or over your own private network.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Isolated State &amp; Port</h3>
+              <p>
+                Stores data in <code>~/.meliscode</code> (<code>MELISCODE_HOME</code>) and binds
+                port <code>3772</code> by default, never touching <code>~/.t3</code>.
+              </p>
+            </article>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <strong>-56%</strong>
+              <span>TypeScript / TSX lines vs. upstream</span>
+            </div>
+            <div class="stat">
+              <strong>-88%</strong>
+              <span>Tracked files removed</span>
+            </div>
+            <div class="stat">
+              <strong>0</strong>
+              <span>Telemetry endpoints &amp; cloud relays</span>
+            </div>
+            <div class="stat">
+              <strong>3772</strong>
+              <span>Default port (isolated from T3 Code)</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="differences">
+          <h2>Differences from T3 Code</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>Upstream T3 Code</th>
+                  <th>MelisCode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Providers</td>
+                  <td>Codex, Claude Code, Cursor, Grok, OpenCode, Kiro, ACP Registry, Pi, AGY</td>
+                  <td><strong>Pi</strong> (native RPC) and <strong>Antigravity</strong> (ACP)</td>
+                </tr>
+                <tr>
+                  <td>Threads</td>
+                  <td>Swarms, workflows, complex orchestration, Labs</td>
+                  <td>Single-thread chat, Sidechat, Context Handoff, Plan/Code Council</td>
+                </tr>
+                <tr>
+                  <td>Git &amp; Diffs</td>
+                  <td>GitHub/GitLab PRs, issues, review sync</td>
+                  <td>Local diffs, branch commits, Copy Git Patch &amp; Download <code>.patch</code></td>
+                </tr>
+                <tr>
+                  <td>Networking</td>
+                  <td>T3 Connect relay, Tailscale, preview tunnels, SSH</td>
+                  <td>Localhost and direct LAN / system WireGuard only</td>
+                </tr>
+                <tr>
+                  <td>Telemetry</td>
+                  <td>Product analytics, OTLP traces/metrics/logs</td>
+                  <td>Completely removed</td>
+                </tr>
+                <tr>
+                  <td>Config &amp; Port</td>
+                  <td><code>~/.t3</code> on port <code>3773</code></td>
+                  <td><code>~/.meliscode</code> on port <code>3772</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>
+          MIT License &middot; Forked from
+          <a href="https://github.com/pingdotgg/t3code">T3 Code</a> (Copyright &copy; 2026 T3 Tools
+          Inc.)
+        </span>
+        <span>
+          <a href="https://github.com/sivteck/meliscode/blob/main/SECURITY.md">Security</a>
+          &middot;
+          <a href="https://github.com/sivteck/meliscode/blob/main/CONTRIBUTING.md">Contributing</a>
+          &middot;
+          <a href="https://github.com/sivteck/meliscode/blob/main/LICENSE">License</a>
+        </span>
+      </footer>
+    </div>
+
+    <script>
+      const btn = document.getElementById("copy-btn");
+      const cmd =
+        "curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh";
+      btn?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cmd);
+          btn.textContent = "Copied";
+          setTimeout(() => {
+            btn.textContent = "Copy";
+          }, 1800);
+        } catch {
+          btn.textContent = "Copy failed";
+        }
+      });
+    </script>
+  </body>
+</html>
