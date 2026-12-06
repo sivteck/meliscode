@@ -32,7 +32,6 @@ const EXPORT_WORKSPACES = [
   "packages/secret-provider-core",
   "packages/source-control-core",
   "packages/source-control-definitions",
-  "packages/source-control-testing",
 ];
 
 // Files that decide how an import resolves or what Knip reports, beyond the

@@ -232,20 +232,9 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
-import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
-import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
-import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
-import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
-import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
-import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
-import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
-import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
-import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
-import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
@@ -1511,17 +1500,10 @@ export const layerWsRpc = (
         ),
       );
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-      const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
-      const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
       const textGenerators = yield* TextGenerators.TextGenerators;
-      const sourceControlRepositories =
-        yield* SourceControlRepositoryService.SourceControlRepositoryService;
-      const sourceControlSignIn = yield* SourceControlSignIn.SourceControlSignIn;
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
       const sessions = yield* SessionStore.SessionStore;
-      const hostResources = yield* HostResources.HostResources;
-      const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       const removedFeature = (name: string) =>
         Effect.die(new Error(`${name} has been removed in MelisCode.`));
       // A project's layout command is its owner's code: only a session that may already run
@@ -2434,20 +2416,22 @@ export const layerWsRpc = (
               : serverSettings.updateProviderInstance(providerInstanceMutation, patch);
             return ServerSettings.redactServerSettingsForClient(settings, settingsClient);
           }),
-        [WS_METHODS.serverDiscoverSourceControl]: (_input) => sourceControlDiscovery.discover,
+        [WS_METHODS.serverDiscoverSourceControl]: () =>
+          removedFeature("server.discoverSourceControl"),
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
         [WS_METHODS.serverGetTraceDiagnostics]: () => removedFeature("server.getTraceDiagnostics"),
         [WS_METHODS.serverGetProcessDiagnostics]: () =>
           removedFeature("server.getProcessDiagnostics"),
-        [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
+        [WS_METHODS.serverGetHostResources]: () => removedFeature("server.getHostResources"),
         [WS_METHODS.serverGetProcessResourceHistory]: () =>
           removedFeature("server.getProcessResourceHistory"),
-        [WS_METHODS.serverGetResourceTelemetryHistory]: (input) =>
-          resourceTelemetry.readHistory(input),
+        [WS_METHODS.serverGetResourceTelemetryHistory]: () =>
+          removedFeature("server.getResourceTelemetryHistory"),
         [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
         [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
-        [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
-        [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
+        [WS_METHODS.serverRetryResourceTelemetry]: () =>
+          removedFeature("server.retryResourceTelemetry"),
+        [WS_METHODS.serverCheckOtlpEndpoint]: () => removedFeature("server.checkOtlpEndpoint"),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
         [WS_METHODS.serverPrepareTriage]: () => removedFeature("server.prepareTriage"),
         [WS_METHODS.serverSignalProcess]: () => removedFeature("server.signalProcess"),
@@ -2512,16 +2496,16 @@ export const layerWsRpc = (
         [WS_METHODS.pullRequestsLabelCandidates]: () =>
           removedFeature("pullRequests.labelCandidates"),
         [WS_METHODS.pullRequestsSetLabels]: () => removedFeature("pullRequests.setLabels"),
-        [WS_METHODS.sourceControlLookupRepository]: (input) =>
-          sourceControlRepositories.lookupRepository(input),
-        [WS_METHODS.sourceControlCloneRepository]: (input) =>
-          sourceControlRepositories.cloneRepository(input),
-        [WS_METHODS.sourceControlSignInStart]: (input) => sourceControlSignIn.start(input),
-        [WS_METHODS.sourceControlSignInWait]: (input) => sourceControlSignIn.wait(input),
-        [WS_METHODS.sourceControlSignInCancel]: (input) => sourceControlSignIn.cancel(input),
-        [WS_METHODS.sourceControlAppAccess]: (input) => sourceControlSignIn.access(input),
-        [WS_METHODS.sourceControlStarred]: (input) => sourceControlSignIn.starred(input),
-        [WS_METHODS.sourceControlStar]: (input) => sourceControlSignIn.star(input),
+        [WS_METHODS.sourceControlLookupRepository]: () =>
+          removedFeature("sourceControl.lookupRepository"),
+        [WS_METHODS.sourceControlCloneRepository]: () =>
+          removedFeature("sourceControl.cloneRepository"),
+        [WS_METHODS.sourceControlSignInStart]: () => removedFeature("sourceControl.signInStart"),
+        [WS_METHODS.sourceControlSignInWait]: () => removedFeature("sourceControl.signInWait"),
+        [WS_METHODS.sourceControlSignInCancel]: () => removedFeature("sourceControl.signInCancel"),
+        [WS_METHODS.sourceControlAppAccess]: () => removedFeature("sourceControl.appAccess"),
+        [WS_METHODS.sourceControlStarred]: () => removedFeature("sourceControl.starred"),
+        [WS_METHODS.sourceControlStar]: () => removedFeature("sourceControl.star"),
         [WS_METHODS.projectCloneStart]: () => removedFeature("projectClone.start"),
         [WS_METHODS.projectsEnsureScratch]: () =>
           managedFolders.ensureScratchProject.pipe(
@@ -2556,15 +2540,8 @@ export const layerWsRpc = (
         [WS_METHODS.projectCloneCancel]: () => Effect.succeed({ applied: false }),
         [WS_METHODS.projectCloneRetry]: () => Effect.succeed({ applied: false }),
         [WS_METHODS.subscribeProjectClones]: () => Stream.empty,
-        [WS_METHODS.sourceControlPublishRepository]: (input) =>
-          sourceControlRepositories.publishRepository(input).pipe(
-            // A failed push still leaves the new remote added.
-            Effect.ensuring(
-              repositoryIdentityResolver
-                .resolve(input.cwd, { refresh: true })
-                .pipe(Effect.andThen(refreshGitStatus(input.cwd))),
-            ),
-          ),
+        [WS_METHODS.sourceControlPublishRepository]: () =>
+          removedFeature("sourceControl.publishRepository"),
         [WS_METHODS.projectsSearchEntries]: (input) =>
           workspaceEntries.search(input).pipe(
             Effect.mapError(
@@ -3039,16 +3016,7 @@ export const layerWsRpc = (
                       })),
                     )
                   : Stream.empty;
-              const hostPressureUpdates =
-                input.hostPressure === true
-                  ? hostResources.pressure.pipe(
-                      Stream.map((payload) => ({
-                        version: 1 as const,
-                        type: "hostPressureUpdated" as const,
-                        payload,
-                      })),
-                    )
-                  : Stream.empty;
+              const hostPressureUpdates = Stream.empty;
               const settingsUpdates = settingsChanges.pipe(
                 Stream.map((settings) =>
                   ServerSettings.redactServerSettingsForClient(settings, settingsClient),
@@ -3186,12 +3154,7 @@ export const layerWsRpc = (
               );
             }),
           ),
-        [WS_METHODS.subscribeResourceTelemetry]: (_input) =>
-          Stream.unwrap(
-            Effect.map(resourceTelemetry.subscribe, ({ latest, changes }) =>
-              Stream.concat(Stream.make(latest), changes),
-            ),
-          ),
+        [WS_METHODS.subscribeResourceTelemetry]: () => Stream.empty,
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
       const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
@@ -3270,20 +3233,6 @@ export const layer = Layer.unwrap(
                 Layer.succeed(
                   ProviderMaintenanceRunner.ProviderMaintenanceRunner,
                   providerMaintenanceRunner,
-                ),
-              ),
-              Layer.provide(OtlpEndpointCheck.layer),
-              Layer.provide(
-                SourceControlDiscovery.layer.pipe(
-                  Layer.provide(
-                    SourceControlProviderRegistry.layer.pipe(
-                      Layer.provide(SourceControlBuiltInDrivers.layer),
-                      Layer.provideMerge(GitVcsDriver.layer),
-                      Layer.provide(
-                        VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer)),
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),

@@ -2511,7 +2511,7 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Attribution & Legal`}>
         <SettingsRow
           title={gt`Upstream`}
-          description={gt`MelisCode is a minimalistic fork of T3 Code (MIT License).`}
+          description={gt`MelisCode is a minimalistic fork of MelisCode (MIT License).`}
         />
         <SettingsRow
           {...setting("open-source-licenses")}
