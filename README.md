@@ -78,7 +78,7 @@ T3 Code is a full-featured platform; MelisCode trims the scope down to a smaller
 - **Sidechat** with adding responses back to the main thread
 - **Context Handoff** between threads
 - Local **Git Diffs** & **Files** viewer, plus **Copy Git Patch** and **Download `.patch`**
-- **LAN / WireGuard** remote environments (`Settings → Environments`)
+- **LAN / WireGuard** remote environments (`Settings → Environments`) — compatible with direct connections from **T3 Code** desktop, web, and mobile clients on the same protocol version
 - Separate **`~/.meliscode`** config/database directory (`MELISCODE_HOME`) and default port **`3772`**
 
 ---

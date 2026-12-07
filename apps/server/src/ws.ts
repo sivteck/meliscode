@@ -1727,7 +1727,14 @@ export const layerWsRpc = (
       });
 
       const handlers = ServerWsRpcGroup.of({
-        [WS_METHODS.issuesList]: () => removedFeature("issues.list"),
+        [WS_METHODS.issuesList]: () =>
+          Effect.succeed({
+            viewers: {},
+            trackers: [],
+            entries: [],
+            errors: [],
+            nextCursors: {},
+          }),
         [WS_METHODS.issuesDetail]: () => removedFeature("issues.detail"),
         [WS_METHODS.issuesComments]: () => removedFeature("issues.comments"),
         [WS_METHODS.issuesTemplates]: () => removedFeature("issues.templates"),
@@ -1738,7 +1745,11 @@ export const layerWsRpc = (
         [WS_METHODS.issuesUpdate]: () => removedFeature("issues.update"),
         [WS_METHODS.issuesSetState]: () => removedFeature("issues.setState"),
         [WS_METHODS.issuesReact]: () => removedFeature("issues.react"),
-        [WS_METHODS.issueTrackersList]: () => removedFeature("issueTrackers.list"),
+        [WS_METHODS.issueTrackersList]: () =>
+          Effect.succeed({
+            trackers: [],
+            bindings: {},
+          }),
         [WS_METHODS.issueTrackersConnect]: () => removedFeature("issueTrackers.connect"),
         [WS_METHODS.issueTrackersBindProject]: () => removedFeature("issueTrackers.bindProject"),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
@@ -2127,8 +2138,7 @@ export const layerWsRpc = (
           acpRegistryDisabled("ACP registry is not supported."),
         [WS_METHODS.serverUninstallAcpRegistryManagedBinary]: () =>
           acpRegistryDisabled("ACP registry is not supported."),
-        [WS_METHODS.serverAcceptAcpRegistryUrlAuth]: () =>
-          Effect.succeed({ accepted: false }),
+        [WS_METHODS.serverAcceptAcpRegistryUrlAuth]: () => Effect.succeed({ accepted: false }),
         [WS_METHODS.serverListAcpRegistrySessions]: () =>
           acpRegistryDisabled("ACP registry is not supported."),
         [WS_METHODS.serverImportAcpRegistrySession]: () =>
@@ -2371,7 +2381,7 @@ export const layerWsRpc = (
         [WS_METHODS.providerInstallSubscribe]: (input) => providerInstallation.subscribe(input),
         [WS_METHODS.providerInstallRemove]: (input) => providerInstallation.remove(input),
         [WS_METHODS.serverUpdateServer]: () => removedFeature("server.updateServer"),
-        [WS_METHODS.serverGetNpmRelease]: () => removedFeature("server.getNpmRelease"),
+        [WS_METHODS.serverGetNpmRelease]: () => Effect.succeed(null),
         [WS_METHODS.serverUpdateServerWithProgress]: () => Stream.empty,
         [WS_METHODS.serverCommitDesktopUpdate]: () => removedFeature("server.commitDesktopUpdate"),
         [WS_METHODS.serverUpsertKeybinding]:
@@ -2449,11 +2459,35 @@ export const layerWsRpc = (
               ),
             ),
           ),
-        [WS_METHODS.cloudGetRelayClientStatus]: () => removedFeature("cloud.getRelayClientStatus"),
+        [WS_METHODS.cloudGetRelayClientStatus]: () =>
+          Effect.gen(function* () {
+            const platform = yield* HostProcess.Platform;
+            const arch = yield* HostProcess.Architecture;
+            return {
+              status: "unsupported" as const,
+              platform,
+              arch,
+              version: "0.0.0",
+            };
+          }),
         [WS_METHODS.cloudInstallRelayClient]: () => Stream.empty,
-        [WS_METHODS.pullRequestsList]: () => removedFeature("pullRequests.list"),
-        [WS_METHODS.pullRequestsListStats]: () => removedFeature("pullRequests.listStats"),
-        [WS_METHODS.pullRequestsFilterOptions]: () => removedFeature("pullRequests.filterOptions"),
+        [WS_METHODS.pullRequestsList]: () =>
+          Effect.succeed({
+            viewers: {},
+            providers: [],
+            entries: [],
+            errors: [],
+            truncated: false,
+            nextCursors: {},
+          }),
+        [WS_METHODS.pullRequestsListStats]: () => Effect.succeed({ stats: [] }),
+        [WS_METHODS.pullRequestsFilterOptions]: () =>
+          Effect.succeed({
+            labels: [],
+            authors: [],
+            references: [],
+            truncated: false,
+          }),
         [WS_METHODS.pullRequestsRoutingIdentity]: () =>
           removedFeature("pullRequests.routingIdentity"),
         [WS_METHODS.pullRequestsRouting]: () => removedFeature("pullRequests.routing"),
@@ -2657,7 +2691,11 @@ export const layerWsRpc = (
           ).pipe(Effect.andThen(taskFolders.layoutCommands(input.projectId))),
         [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
         [WS_METHODS.attachmentsDelete]: (input) => deletePendingAttachment(input.attachmentId),
-        [WS_METHODS.agentSessionsScan]: () => removedFeature("agentSessions.scan"),
+        [WS_METHODS.agentSessionsScan]: () =>
+          Effect.succeed({
+            candidates: [],
+            scannedAt: new Date().toISOString(),
+          }),
         [WS_METHODS.agentSessionsImport]: () => removedFeature("agentSessions.import"),
         [WS_METHODS.assetsCreateUrl]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
