@@ -2,7 +2,7 @@
 
 > **Melis** (*மெலிஸ்*) — Tamil for **"Lean"**
 
-Built on the great foundation of [T3 Code](https://github.com/pingdotgg/t3code), MelisCode is a focused, minimalistic fork tailored for a smaller local and LAN/WireGuard workflow with **Pi**, **Antigravity**, and **Plan / Code Council**.
+Built on the great foundation of [T3 Code](https://github.com/pingdotgg/t3code), MelisCode is an **unofficial, independent** fork tailored for a smaller local and LAN/WireGuard workflow with **Pi**, **Antigravity**, and **Plan / Code Council**. MelisCode is not affiliated with, endorsed by, or sponsored by T3 Code or T3 Tools Inc.
 
 Website: [sivteck.github.io/meliscode](https://sivteck.github.io/meliscode/) &middot; Releases: [github.com/sivteck/meliscode/releases](https://github.com/sivteck/meliscode/releases)
 
@@ -117,5 +117,7 @@ PATH="$PWD/node_modules/.bin:$PATH" node scripts/build-cli-archive.ts --platform
 ---
 
 ## License & Attribution
+
+MelisCode is an **unofficial, independent community fork** and is in no way affiliated with, endorsed by, or related to T3 Code or T3 Tools Inc.
 
 MelisCode is licensed under the [MIT License](LICENSE), the same license as upstream [T3 Code](https://github.com/pingdotgg/t3code) (`Copyright (c) 2026 T3 Tools Inc.`). All T3 Code branding and trademarks have been replaced with MelisCode in accordance with upstream's trademark guidelines.
