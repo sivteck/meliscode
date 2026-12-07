@@ -56,7 +56,7 @@ MelisCode supports running multiple models in parallel from any new draft thread
 | ---------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **Providers**          | Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, ACP Registry | **Pi** (native RPC) and **Antigravity** (ACP) only — sign-in, token limits, and usage supported       |
 | **Chat & Threads**     | Swarms, workflows, complex thread orchestration, Labs                           | Single-thread chat, **Sidechat**, **Context Handoff**, and **Council** (Plan shared / Code worktrees) |
-| **Git & Diffs**        | GitHub/GitLab/forge PRs, issues, worktrees, review sync                         | Local Git diffs, branch commits, **Copy Git Patch**, and **Download `.patch`**                        |
+| **Git & Diffs**        | GitHub/GitLab/forge PRs, issues, review sync                                    | Local Git diffs, **Git worktrees**, branch commits, **Copy / Download / Email Git Patch**             |
 | **Networking**         | T3 Connect relay, Tailscale, preview tunnels, SSH                               | Direct **LAN / system WireGuard** remote environments only                                            |
 | **Tools & Extensions** | Built-in T3 MCP, integrated terminal, open in VS Code / SSH                     | Files viewer and local Git diff review only                                                           |
 | **Telemetry**          | Optional analytics & OTLP tracing                                               | No telemetry                                                                                          |
@@ -82,7 +82,7 @@ T3 Code is a full-featured platform; MelisCode trims the scope down to a smaller
 - **Council** (multi-model send) in **Plan** mode (shared workspace, no worktrees) and **Code** mode (isolated Git worktrees)
 - **Sidechat** with adding responses back to the main thread
 - **Context Handoff** between threads
-- Local **Git Diffs** & **Files** viewer, plus **Copy Git Patch** and **Download `.patch`**
+- Local **Git Worktrees** (per-thread isolated checkouts in `~/.meliscode/worktrees` with automatic cleanup), **Git Diffs** & **Files** viewer, plus **Copy**, **Download**, and **Email Git Patch**
 - **LAN / WireGuard** remote environments (`Settings → Environments`) — compatible with direct connections from **T3 Code** desktop, web, and mobile clients on the same protocol version
 - Separate **`~/.meliscode`** config/database directory (`MELISCODE_HOME`) and default port **`3772`**
 
