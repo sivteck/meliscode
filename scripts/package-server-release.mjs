@@ -36,7 +36,9 @@ try {
 
   // Resolve non-workspace runtime dependencies from pnpm's node_modules tree.
   const runtimeDeps = Object.fromEntries(
-    Object.entries(serverPkg.dependencies ?? {}).filter(([, spec]) => !String(spec).startsWith("workspace:")),
+    Object.entries(serverPkg.dependencies ?? {}).filter(
+      ([, spec]) => !String(spec).startsWith("workspace:"),
+    ),
   );
   const resolvedDeps = {};
   const serverNodeModules = NodePath.join(serverDir, "node_modules");
@@ -67,11 +69,15 @@ try {
     )}\n`,
   );
 
-  // Install pure-JS production dependencies into the staged directory (no symlinks).
-  NodeChildProcess.execFileSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], {
-    cwd: stageDir,
-    stdio: "inherit",
-  });
+  // Install pure-JS production dependencies into the staged directory (no symlinks or lifecycle scripts).
+  NodeChildProcess.execFileSync(
+    "npm",
+    ["install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"],
+    {
+      cwd: stageDir,
+      stdio: "inherit",
+    },
+  );
 
   NodeFS.mkdirSync(outDir, { recursive: true });
   const archiveName = "meliscode-server.tar.gz";

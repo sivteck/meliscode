@@ -62,13 +62,18 @@ mode="js"
 archive="meliscode-server.tar.gz"
 stem="meliscode-server"
 
+is_alpine=0
+if [ -f /etc/alpine-release ]; then
+  is_alpine=1
+fi
+
 if [ "$os" = "Darwin" ] && [ "$arch" = "arm64" ]; then
   mode="native"
   stem="meliscode-${version}-darwin-arm64"
   archive="${stem}.tar.gz"
 elif [ "$os" = "Linux" ] && { [ "$arch" = "x86_64" ] || [ "$arch" = "amd64" ]; }; then
-  # Alpine uses musl; use the pure-JS archive on musl hosts.
-  if [ ! -f /etc/alpine-release ]; then
+  # Alpine uses musl; use the portable archive with system Node.js LTS.
+  if [ "$is_alpine" -eq 0 ]; then
     mode="native"
     stem="meliscode-${version}-linux-x64"
     archive="${stem}.tar.gz"
@@ -76,10 +81,20 @@ elif [ "$os" = "Linux" ] && { [ "$arch" = "x86_64" ] || [ "$arch" = "amd64" ]; }
 fi
 
 if [ "$mode" = "js" ]; then
-  need_cmd node
+  if [ "$is_alpine" -eq 1 ]; then
+    printf 'Detected Alpine Linux (musl) — using portable archive with system Node.js LTS.\n'
+    if ! command -v node >/dev/null 2>&1; then
+      fail "Node.js 22+ (LTS) is required on Alpine. Install it first with: apk add nodejs"
+    fi
+  else
+    need_cmd node
+  fi
   node_major="$(node -p 'process.versions.node.split(".")[0]')"
   if [ "$node_major" -lt 22 ]; then
-    fail "Node.js 22+ is required for pure-JS install (found $(node -v))"
+    if [ "$is_alpine" -eq 1 ]; then
+      fail "Node.js 22+ (LTS) is required on Alpine (found $(node -v)). Upgrade with: apk upgrade nodejs"
+    fi
+    fail "Node.js 22+ is required for portable install (found $(node -v))"
   fi
 fi
 

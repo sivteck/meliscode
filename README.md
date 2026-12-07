@@ -11,9 +11,14 @@ Website: [sivteck.github.io/meliscode](https://sivteck.github.io/meliscode/) &mi
 ## Quick Install
 
 - **macOS `arm64` & Linux `amd64` (Debian, Ubuntu, Arch):** installs a standalone native binary — **no Node.js required**.
-- **Alpine (musl) & other platforms:** falls back to the portable pure-JS server archive (requires Node.js 22+).
+- **Alpine Linux (`x86_64` & `aarch64`, musl):** uses the portable archive (`meliscode-server.tar.gz`) with official system **Node.js LTS** (`apk add nodejs curl tar`).
 
 ```sh
+# macOS arm64 & Linux amd64 (Debian / Ubuntu / Arch)
+curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
+
+# Alpine Linux (musl, x86_64 & aarch64)
+apk add nodejs curl tar
 curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
 ```
 
