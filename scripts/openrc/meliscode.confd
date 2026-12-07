@@ -1,0 +1,9 @@
+# Configuration for /etc/init.d/meliscode (OpenRC on Alpine Linux).
+# Uncomment and edit as needed, then run: rc-service meliscode restart
+
+# MELISCODE_USER="lokay"
+# MELISCODE_GROUP="lokay"
+# MELISCODE_HOME="/home/lokay/.meliscode"
+# MELISCODE_BIN="/home/lokay/.local/bin/meliscode"
+# MELISCODE_HOST="127.0.0.1"   # Use 0.0.0.0 for LAN / WireGuard
+# MELISCODE_PORT="3772"

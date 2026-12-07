@@ -147,8 +147,23 @@ export const layer = Layer.effectDiscard(
         Effect.map((release) => release.toLowerCase().includes("microsoft")),
         Effect.orElseSucceed(() => false),
       ));
-    const command = inhibitorCommand(platform, process.pid, isWsl, yield* HostProcess.Environment);
+    const env = yield* HostProcess.Environment;
+    const command = inhibitorCommand(platform, process.pid, isWsl, env);
     if (command === undefined) return;
+    if (platform === "linux" && !isWsl && command.command === "systemd-inhibit") {
+      const pathEntries = (env.PATH ?? "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+        .split(":")
+        .filter((entry) => entry.length > 0);
+      let hasSystemdInhibit = false;
+      for (const dir of pathEntries) {
+        const candidate = `${dir.replace(/\/+$/, "")}/systemd-inhibit`;
+        if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
+          hasSystemdInhibit = true;
+          break;
+        }
+      }
+      if (!hasSystemdInhibit) return;
+    }
     const settings = yield* Settings.ServerSettingsService;
     const events = yield* OrchestrationEventStore.OrchestrationEventStore;
     const sql = yield* SqlClient.SqlClient;

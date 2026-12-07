@@ -71,6 +71,8 @@ const PROBE_MAX_OUTPUT_BYTES = 16 * 1024;
 const RELEASE_RECORD = ".install-complete.json";
 const LARGE_PAGE_KERNEL_MESSAGE =
   "Google's linux-arm64 Antigravity runtime needs a kernel with 4 KiB memory pages, and this kernel uses larger pages (as on Asahi Linux or Raspberry Pi 5). Use a remote environment or a custom Antigravity executable.";
+const UNSUPPORTED_ARM64_CPU_MESSAGE =
+  "Google's linux-arm64 Antigravity runtime requires an ARMv8.1+ CPU with LSE atomics (missing `atomics` in /proc/cpuinfo, as on Raspberry Pi 4 / Cortex-A72). Use Pi or a custom executable instead.";
 
 const ReleaseId = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
 const ActiveRelease = Schema.Struct({ releaseId: ReleaseId });
@@ -1008,11 +1010,14 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       Effect.mapError((cause) => {
         if (isInstallationError(cause)) return cause;
         const stderr = isAcpProcessExitedError(cause) ? (cause.stderr ?? "") : "";
+        const signal = isAcpProcessExitedError(cause) ? cause.signal : undefined;
         const detail = /\b(?:AF_INET6|enforce_kernel_ipv6_support)\b/.test(stderr)
           ? "Antigravity requires IPv6 socket support. Enable IPv6 in this environment. On WSL, remove ipv6.disable=1 from .wslconfig and run wsl --shutdown."
           : /page-size\.cc|Compile-time page size does not match/.test(stderr)
             ? LARGE_PAGE_KERNEL_MESSAGE
-            : "The downloaded Antigravity runtime could not start in this environment.";
+            : signal === "SIGILL" || /Illegal instruction/i.test(stderr)
+              ? UNSUPPORTED_ARM64_CPU_MESSAGE
+              : "The downloaded Antigravity runtime could not start in this environment.";
         return installationError("verify", detail, cause);
       }),
     );
@@ -1541,6 +1546,18 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
             "start",
             `Google does not publish an Antigravity runtime for ${platform}-${arch}. Use a supported remote environment or a custom executable.`,
           );
+        }
+        if (platform === "linux" && arch === "arm64") {
+          const cpuInfo = yield* fs
+            .readFileString("/proc/cpuinfo")
+            .pipe(Effect.orElseSucceed(() => ""));
+          const featuresMatch = /^Features\s*:\s*(.*)$/im.exec(cpuInfo);
+          if (featuresMatch !== null) {
+            const features = new Set(featuresMatch[1]!.trim().split(/\s+/u));
+            if (!features.has("atomics")) {
+              return yield* installationError("start", UNSUPPORTED_ARM64_CPU_MESSAGE);
+            }
+          }
         }
         const asset =
           releaseAsset !== null && !(yield* isWithdrawn(releaseAsset.version))
