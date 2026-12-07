@@ -278,10 +278,11 @@ if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
         cat >"$user_conf_tmp" <<EOF
 # Created by MelisCode installer so openrc-user has XDG_RUNTIME_DIR on boot.
 export XDG_RUNTIME_DIR="/run/user/${svc_uid}"
+checkpath -d -m 0755 /run/user
 checkpath -d -o "${svc_user}:${svc_group}" -m 0700 "\${XDG_RUNTIME_DIR}"
 EOF
         run_root ln -sf /etc/init.d/user "/etc/init.d/user.${svc_user}"
-        if [ ! -f "/etc/conf.d/user.${svc_user}" ]; then
+        if [ ! -f "/etc/conf.d/user.${svc_user}" ] || grep -q '^# Created by MelisCode installer' "/etc/conf.d/user.${svc_user}" 2>/dev/null; then
           run_root install -m 0644 "$user_conf_tmp" "/etc/conf.d/user.${svc_user}"
         fi
         if ! rc-update show default 2>/dev/null | grep -qw "user.${svc_user}"; then
