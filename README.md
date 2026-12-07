@@ -2,7 +2,7 @@
 
 > **Melis** (*மெலிஸ்*) — Tamil for **"Lean"**
 
-A stripped, minimalistic fork of [T3 Code](https://github.com/pingdotgg/t3code), focused on fast local and LAN/WireGuard coding-agent workflows with **Pi**, **Antigravity**, and **Plan / Code Council**.
+Built on the great foundation of [T3 Code](https://github.com/pingdotgg/t3code), MelisCode is a focused, minimalistic fork tailored for a smaller local and LAN/WireGuard workflow with **Pi**, **Antigravity**, and **Plan / Code Council**.
 
 Website: [sivteck.github.io/meliscode](https://sivteck.github.io/meliscode/) &middot; Releases: [github.com/sivteck/meliscode/releases](https://github.com/sivteck/meliscode/releases)
 
@@ -53,23 +53,25 @@ MelisCode supports running multiple models in parallel from any new draft thread
 | **Chat & Threads**     | Swarms, workflows, complex thread orchestration, Labs                           | Single-thread chat, **Sidechat**, **Context Handoff**, and **Council** (Plan shared / Code worktrees) |
 | **Git & Diffs**        | GitHub/GitLab/forge PRs, issues, worktrees, review sync                         | Local Git diffs, branch commits, **Copy Git Patch**, and **Download `.patch`**                        |
 | **Networking**         | T3 Connect relay, Tailscale, preview tunnels, SSH                               | Direct **LAN / system WireGuard** remote environments only                                            |
-| **Tools & Extensions** | Built-in T3 MCP, integrated terminal, open in VS Code / SSH                     | Removed (Files viewer and local Git diff review kept)                                                 |
-| **Telemetry**          | Product analytics, OTLP trace proxy, browser tracing                            | Completely removed                                                                                    |
+| **Tools & Extensions** | Built-in T3 MCP, integrated terminal, open in VS Code / SSH                     | Files viewer and local Git diff review only                                                           |
+| **Telemetry**          | Optional analytics & OTLP tracing                                               | No telemetry                                                                                          |
 | **Default Port**       | `3773`                                                                          | **`3772`** (can run alongside T3 Code without port conflicts)                                         |
 | **Platforms**          | Web, macOS/Windows/Linux desktop, iOS & Android mobile                          | **macOS** & Linux (**Debian, Ubuntu, Arch Linux, Alpine**) standalone server + bundled web UI         |
 | **Config & State**     | `~/.t3` (`T3CODE_HOME`)                                                         | Isolated in **`~/.meliscode`** (override with `MELISCODE_HOME`); never reads or writes `~/.t3`        |
 | **Branding**           | T3 Code UI, prompts, client identifiers, and icons                              | Rebranded to **MelisCode** with custom logo, favicons, and app icons                                  |
 
-### What Was Removed
+### Out of Scope for MelisCode
 
-- **Providers:** Codex, Claude Code, Cursor, Grok, OpenCode, Kiro, Muse Code, ACP Registry, and dev replay seeding
-- **Orchestration & UI:** Swarms, workflows, integrated terminal, open-in-VS Code, SSH remotes, and all Labs features
-- **Networking & Cloud:** T3 Connect, relay, Tailscale integration, and preview tunnels
+T3 Code is a full-featured platform; MelisCode trims the scope down to a smaller, local-first setup and leaves out:
+
+- **Additional Providers:** Codex, Claude Code, Cursor, Grok, OpenCode, Kiro, Muse Code, ACP Registry, and dev replay seeding
+- **Extra Orchestration & UI:** Swarms, workflows, integrated terminal, open-in-VS Code, SSH remotes, and Labs features
+- **Cloud & Remote Networking:** T3 Connect, relay, Tailscale integration, and preview tunnels
 - **Forges & MCP:** GitHub/forge integrations, pull request/issue tracking, and T3 Code MCP
-- **Telemetry:** All analytics, diagnostics export, OTLP traces proxy, and client tracing
-- **Other Clients & Bloat:** Mobile apps, non-English translation catalogs, vendored `.repos/`, and upstream e2e scenarios
+- **Telemetry:** MelisCode has no telemetry or tracing
+- **Other Clients & Extra Assets:** Mobile apps, multi-language translation catalogs, vendored `.repos/`, and upstream e2e suites
 
-### What Was Kept & Added
+### What MelisCode Focuses On
 
 - **Pi** (native RPC) and **Antigravity** (ACP) with sign-in, token limits, and usage tracking
 - **Council** (multi-model send) in **Plan** mode (shared workspace, no worktrees) and **Code** mode (isolated Git worktrees)
