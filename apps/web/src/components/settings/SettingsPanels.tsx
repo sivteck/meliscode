@@ -978,7 +978,7 @@ export function GeneralSettingsPanel() {
           description={
             <T>
               Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
+              the inbox when they need you.
             </T>
           }
           resetAction={
@@ -1860,7 +1860,7 @@ function ScopedCompactIdleThreadsRow() {
       settingKeys={["idleCompaction", "compactIdleThreads"]}
       mixed={idleCompaction.mixed}
       {...setting("compact-idle-threads")}
-      description={gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`}
+      description={gt`When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never.`}
       resetAction={
         globalIdleCompaction(settings) !== globalIdleCompaction(DEFAULT_UNIFIED_SETTINGS) ? (
           <SettingResetButton
@@ -2511,7 +2511,7 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Attribution & Legal`}>
         <SettingsRow
           title={gt`Upstream`}
-          description={gt`MelisCode is a minimalistic fork of MelisCode (MIT License).`}
+          description={gt`MelisCode is a minimalistic fork of T3 Code (MIT License).`}
         />
         <SettingsRow
           {...setting("open-source-licenses")}

@@ -203,7 +203,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [MelisCode](https://t3.codes).",
+    "Created in [MelisCode](https://github.com/sivteck/meliscode).",
     "",
   ].join("\n");
 }
