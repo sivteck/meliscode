@@ -72,12 +72,16 @@ if [ "$os" = "Darwin" ] && [ "$arch" = "arm64" ]; then
   stem="meliscode-${version}-darwin-arm64"
   archive="${stem}.tar.gz"
 elif [ "$os" = "Linux" ] && { [ "$arch" = "x86_64" ] || [ "$arch" = "amd64" ]; }; then
-  # Alpine uses musl; use the portable archive with system Node.js LTS.
+  # Alpine x64 uses musl; use the portable archive with system Node.js LTS.
   if [ "$is_alpine" -eq 0 ]; then
     mode="native"
     stem="meliscode-${version}-linux-x64"
     archive="${stem}.tar.gz"
   fi
+elif [ "$os" = "Linux" ] && { [ "$arch" = "aarch64" ] || [ "$arch" = "arm64" ]; } && [ "$is_alpine" -eq 1 ]; then
+  mode="native"
+  stem="meliscode-${version}-linux-arm64-musl"
+  archive="${stem}.tar.gz"
 fi
 
 if [ "$mode" = "js" ]; then

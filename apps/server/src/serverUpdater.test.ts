@@ -56,6 +56,11 @@ describe("serverUpdater", () => {
       stem: "meliscode-server",
       archive: "meliscode-server.tar.gz",
     });
+    expect(selectReleaseAsset("0.1.2", "linux", "arm64", true)).toEqual({
+      mode: "native",
+      stem: "meliscode-0.1.2-linux-arm64-musl",
+      archive: "meliscode-0.1.2-linux-arm64-musl.tar.gz",
+    });
     expect(selectReleaseAsset("0.1.2", "linux", "arm64", false)).toEqual({
       mode: "js",
       stem: "meliscode-server",

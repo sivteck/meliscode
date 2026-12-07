@@ -89,6 +89,10 @@ export function selectReleaseAsset(
     const stem = `meliscode-${cleanVersion}-linux-x64`;
     return { mode: "native", stem, archive: `${stem}.tar.gz` };
   }
+  if (platform === "linux" && arch === "arm64" && isAlpine) {
+    const stem = `meliscode-${cleanVersion}-linux-arm64-musl`;
+    return { mode: "native", stem, archive: `${stem}.tar.gz` };
+  }
   return { mode: "js", stem: "meliscode-server", archive: "meliscode-server.tar.gz" };
 }
 
