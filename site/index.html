@@ -43,11 +43,13 @@
         color: var(--text);
         font-family: var(--sans);
         -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
       }
 
       body {
         margin: 0;
         min-height: 100vh;
+        overflow-x: clip;
         background:
           radial-gradient(60rem 36rem at 50% -10rem, rgba(45, 212, 191, 0.12), transparent 65%),
           radial-gradient(40rem 28rem at 82% 8%, rgba(246, 224, 140, 0.06), transparent 60%),
@@ -72,8 +74,10 @@
 
       header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 12px 24px;
         padding: 24px 0;
         border-bottom: 1px solid var(--border);
       }
@@ -81,6 +85,7 @@
       .brand {
         display: inline-flex;
         align-items: center;
+        flex-shrink: 0;
         gap: 10px;
         font-weight: 600;
         font-size: 16px;
@@ -96,8 +101,9 @@
 
       nav {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 20px;
+        gap: 10px 20px;
         font-size: 14px;
       }
 
@@ -363,6 +369,22 @@
       }
 
       @media (max-width: 600px) {
+        .wrap {
+          padding: 0 18px;
+        }
+        header {
+          padding: 18px 0;
+          gap: 10px 16px;
+        }
+        nav {
+          width: 100%;
+          justify-content: space-between;
+          gap: 8px 12px;
+          font-size: 13.5px;
+        }
+        .hero {
+          padding: 44px 0 36px;
+        }
         .install-box {
           flex-direction: column;
           align-items: stretch;
@@ -411,9 +433,9 @@
             <button class="copy-btn" type="button" id="copy-btn">Copy</button>
           </div>
           <p class="hero-meta">
-            Standalone binaries for macOS arm64 &amp; Linux amd64 (Debian, Ubuntu, Arch); Alpine
-            Linux (musl, x86_64 &amp; aarch64) uses system Node.js LTS (<code>apk add nodejs</code>)
-            &middot; Run <code>meliscode</code> on port <code>3772</code> or
+            Standalone binaries for macOS arm64, Linux amd64, &amp; Alpine Linux arm64 (musl);
+            Alpine x86_64 uses system Node.js LTS (<code>apk add nodejs</code>) &middot; Run
+            <code>meliscode</code> on port <code>3772</code> or
             <code>MELISCODE_HOST=0.0.0.0 meliscode</code> for LAN / WireGuard.
           </p>
 
