@@ -207,10 +207,28 @@ printf '\nInstalled MelisCode %s to %s\n' "$tag" "$wrapper"
 
 has_openrc=0
 has_openrc_user=0
+openrc_version=""
+openrc_supports_user=0
 if command -v rc-service >/dev/null 2>&1 && command -v rc-update >/dev/null 2>&1; then
   has_openrc=1
-  if [ "$(id -u)" -ne 0 ] && rc-service --user -l >/dev/null 2>&1 && rc-update --user show >/dev/null 2>&1; then
-    has_openrc_user=1
+  if command -v openrc >/dev/null 2>&1; then
+    openrc_version="$(openrc --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*[^ ]*\).*/\1/p' | head -n 1)"
+    orc_major="${openrc_version%%.*}"
+    orc_rest="${openrc_version#*.}"
+    orc_minor="${orc_rest%%.*}"
+    if [ -n "$orc_major" ] && [ -n "$orc_minor" ] && [ -x /etc/init.d/user ]; then
+      if [ "$orc_major" -gt 0 ] 2>/dev/null || [ "$orc_minor" -ge 60 ] 2>/dev/null; then
+        openrc_supports_user=1
+      fi
+    fi
+  fi
+  if [ "$(id -u)" -ne 0 ]; then
+    if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
+      export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    fi
+    if rc-service --user -l >/dev/null 2>&1 && rc-update --user show >/dev/null 2>&1; then
+      has_openrc_user=1
+    fi
   fi
 fi
 
@@ -233,6 +251,7 @@ fi
 if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
   if [ -r /dev/tty ]; then
     printf '\n'
+    svc_user="$(id -un)"
     if [ "$openrc_scope" = "user" ]; then
       if [ -x "$user_initd" ]; then
         if prompt_yes_no "Update and restart user OpenRC service meliscode?" "y"; then
@@ -247,8 +266,28 @@ if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
           install_openrc=0
         fi
       fi
+    elif [ "$(id -u)" -ne 0 ] && [ "$openrc_supports_user" -eq 1 ] && [ ! -x /etc/init.d/meliscode ]; then
+      printf 'OpenRC %s supports rootless user services (not enabled yet for %s).\n' "$openrc_version" "$svc_user" >/dev/tty
+      printf 'Enabling user.%s uses doas/sudo once to create /etc/init.d/user.%s and start your user OpenRC instance.\n' "$svc_user" "$svc_user" >/dev/tty
+      printf 'MelisCode and its agents then run and update completely rootless under %s.\n' "$user_rc_dir" >/dev/tty
+      if prompt_yes_no "Enable OpenRC user services for ${svc_user} and install MelisCode rootless?" "n"; then
+        run_root ln -sf /etc/init.d/user "/etc/init.d/user.${svc_user}"
+        if ! rc-update show default 2>/dev/null | grep -qw "user.${svc_user}"; then
+          run_root rc-update add "user.${svc_user}" default
+        fi
+        if ! rc-service "user.${svc_user}" status >/dev/null 2>&1; then
+          run_root rc-service "user.${svc_user}" start
+        fi
+        if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+        fi
+        has_openrc_user=1
+        openrc_scope="user"
+        install_openrc=1
+      else
+        install_openrc=0
+      fi
     else
-      svc_user="$(id -un)"
       if [ -x /etc/init.d/meliscode ]; then
         printf 'System OpenRC service detected (uses doas/sudo only to update /etc/init.d/meliscode; MelisCode runs strictly as %s, never root).\n' "$svc_user" >/dev/tty
         if prompt_yes_no "Update and restart system OpenRC service meliscode?" "y"; then
@@ -257,7 +296,7 @@ if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
           install_openrc=0
         fi
       else
-        printf 'OpenRC detected (rootless user services are not active on this host).\n' >/dev/tty
+        printf 'OpenRC %s detected (rootless user services require OpenRC >= 0.60).\n' "${openrc_version:-}" >/dev/tty
         printf 'Setting up a system service uses doas/sudo only to install /etc/init.d/meliscode and register it with rc-update.\n' >/dev/tty
         printf 'MelisCode and its agents still run strictly as %s (never root).\n' "$svc_user" >/dev/tty
         if prompt_yes_no "Set up MelisCode as a system OpenRC background service?" "n"; then
