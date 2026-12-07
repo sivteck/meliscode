@@ -2861,7 +2861,10 @@ export const layerWsRpc = (
               : redacted;
           }),
         [WS_METHODS.serverDiscoverSourceControl]: () =>
-          removedFeature("server.discoverSourceControl"),
+          Effect.succeed({
+            versionControlSystems: [],
+            sourceControlProviders: [],
+          }),
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
         [WS_METHODS.serverGetTraceDiagnostics]: () => removedFeature("server.getTraceDiagnostics"),
         [WS_METHODS.serverGetProcessDiagnostics]: () =>
