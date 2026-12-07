@@ -6,7 +6,7 @@
     <title>MelisCode — A Minimalistic Coding Agent GUI</title>
     <meta
       name="description"
-      content="Melis (மெலிஸ்) — Tamil for Lean. A stripped, local-first fork of T3 Code for Pi and Antigravity over localhost, LAN, or WireGuard."
+      content="Melis (மெலிஸ்) — Tamil for Lean. A focused, local-first fork of T3 Code for Pi and Antigravity over localhost, LAN, or WireGuard."
     />
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="MelisCode — Lean Coding Agent GUI" />
     <meta
       property="og:description"
-      content="Minimalistic fork of T3 Code for Pi (native RPC) and Antigravity (ACP). LAN/WireGuard only, zero telemetry, isolated ~/.meliscode."
+      content="Minimalistic fork of T3 Code for Pi (native RPC) and Antigravity (ACP). LAN/WireGuard only, no telemetry, isolated ~/.meliscode."
     />
     <meta property="og:image" content="./logo.png" />
     <style>
@@ -396,7 +396,8 @@
           </div>
           <h1>A lean, local-first GUI for coding agents</h1>
           <p class="subtitle">
-            A minimalistic fork of T3 Code stripped down to what matters:
+            Built on the great foundation of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>,
+            tailored for a smaller local-first workflow:
             <strong>Pi</strong> (native RPC) and <strong>Antigravity</strong> (ACP),
             Plan &amp; Code Council, Sidechat, local Git patches, and direct LAN / WireGuard access.
           </p>
@@ -409,8 +410,8 @@
             <button class="copy-btn" type="button" id="copy-btn">Copy</button>
           </div>
           <p class="hero-meta">
-            Debian, Ubuntu, Arch Linux, Alpine &amp; macOS (Node 22+) &middot; Run
-            <code>meliscode</code> on port <code>3772</code> or
+            Standalone binaries for macOS arm64 &amp; Linux amd64 (Debian, Ubuntu, Arch); Node 22+
+            on Alpine &middot; Run <code>meliscode</code> on port <code>3772</code> or
             <code>MELISCODE_HOST=0.0.0.0 meliscode</code> for LAN / WireGuard.
           </p>
 
@@ -423,13 +424,13 @@
         </section>
 
         <section id="features">
-          <h2>Built for speed, stripped of bloat</h2>
+          <h2>Focused on a smaller, local-first workflow</h2>
           <div class="grid">
             <article class="card">
-              <h3>Pi &amp; Antigravity Only</h3>
+              <h3>Pi &amp; Antigravity</h3>
               <p>
                 First-class Pi (native RPC) and Antigravity (ACP) support with sign-in, token
-                limits, and usage tracking—without seven unused provider stacks.
+                limits, and usage tracking in a focused two-provider setup.
               </p>
             </article>
             <article class="card">
@@ -455,10 +456,10 @@
               </p>
             </article>
             <article class="card">
-              <h3>LAN &amp; WireGuard Only</h3>
+              <h3>LAN &amp; WireGuard</h3>
               <p>
-                Zero telemetry, zero cloud relays, zero Tailscale or preview tunnels. Runs cleanly
-                on localhost or over your own private network.
+                No telemetry, no cloud relays, and no external tunnels. Runs cleanly on localhost or
+                over your own private network.
               </p>
             </article>
             <article class="card">
@@ -473,19 +474,19 @@
           <div class="stats">
             <div class="stat">
               <strong>-56%</strong>
-              <span>TypeScript / TSX lines vs. upstream</span>
+              <span>Smaller TypeScript / TSX codebase</span>
             </div>
             <div class="stat">
-              <strong>-88%</strong>
-              <span>Tracked files removed</span>
+              <strong>2</strong>
+              <span>Focused providers (Pi &amp; Antigravity)</span>
             </div>
             <div class="stat">
-              <strong>0</strong>
-              <span>Telemetry endpoints &amp; cloud relays</span>
+              <strong>None</strong>
+              <span>No telemetry or cloud relays</span>
             </div>
             <div class="stat">
               <strong>3772</strong>
-              <span>Default port (isolated from T3 Code)</span>
+              <span>Default port (runs alongside T3 Code)</span>
             </div>
           </div>
         </section>
@@ -524,8 +525,8 @@
                 </tr>
                 <tr>
                   <td>Telemetry</td>
-                  <td>Product analytics, OTLP traces/metrics/logs</td>
-                  <td>Completely removed</td>
+                  <td>Optional analytics &amp; tracing</td>
+                  <td>No telemetry</td>
                 </tr>
                 <tr>
                   <td>Config &amp; Port</td>
