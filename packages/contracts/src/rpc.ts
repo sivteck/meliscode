@@ -443,6 +443,7 @@ import {
   DatabaseStorageStatus,
   ServerSettings,
   ServerSettingsError,
+  ServerSettingsUpdateResult,
   ClientServerSettingsPatch,
   ListTextGeneratorModelsInput,
   ListTextGeneratorModelsResult,
@@ -1150,8 +1151,12 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   payload: Schema.Struct({
     patch: ClientServerSettingsPatch,
     providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
+    /** Opt-in: encode the reply as default-stripped sparse settings when `settingsDefaultsDigest` matches. */
+    sparseResult: Schema.optionalKey(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
-  success: ServerSettings,
+  success: ServerSettingsUpdateResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -2479,6 +2484,14 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
   payload: Schema.Struct({
     /** Skip keybinding rules and updates for clients without a keybinding UI. */
     omitKeybindings: Schema.optional(Schema.Boolean),
+    /** Send only keybinding rules that differ from defaults when `keybindingsDefaultsDigest` matches. */
+    keybindingsOverridesOnly: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default keybindings; mismatches fall back to full keybindings. */
+    keybindingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
+    /** Strip default `ServerSettings` fields (`compactSnapshot` / `settingsPatched`) when `settingsDefaultsDigest` matches. */
+    sparseSettings: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
@@ -2501,6 +2514,10 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
      * pointing at them by `optionProfileId`. A snapshot that uses it arrives as `compactSnapshot`.
      */
     modelCapabilityProfiles: Schema.optional(Schema.Boolean),
+    /** Send late open/endpoint discovery as `discoveryUpdated`; older clients reject the event type. */
+    discoveryDeltas: Schema.optional(Schema.Boolean),
+    /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */
+    checkStampDeltas: Schema.optional(Schema.Boolean),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
