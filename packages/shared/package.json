@@ -730,6 +730,10 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./turnFoldReplies": {
+      "types": "./src/turnFoldReplies.ts",
+      "import": "./src/turnFoldReplies.ts"
     }
   },
   "scripts": {

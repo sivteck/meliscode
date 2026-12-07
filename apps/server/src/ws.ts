@@ -186,6 +186,7 @@ import {
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
 } from "./orchestration-v2/threadHistoryPaging.ts";
 import {
+  compactThreadStreamItemForWire,
   makeLiveBodyDeduper,
   projectDomainEventForWire,
   projectThreadProjectionForWire,
@@ -1204,20 +1205,30 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
     readonly requestCompletionMarker?: boolean;
     readonly acceptBoundedSnapshot?: boolean;
     readonly acceptDeferredWork?: boolean;
+    readonly acceptDeferredTurns?: boolean;
     readonly acceptCompactTurnItems?: boolean;
     readonly acceptDedupedBodies?: boolean;
     readonly acceptCompactIds?: boolean;
     readonly acceptTextDeltas?: boolean;
+    readonly acceptCompactItemBodies?: boolean;
+    readonly acceptPrunedOffWindowMessages?: boolean;
   }) {
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const dedupeBodies = input.acceptDedupedBodies === true;
     const textDeltas = input.acceptTextDeltas === true;
+    const compactItemBodies = input.acceptCompactItemBodies === true;
+    const pruneOffWindowMessages =
+      input.acceptBoundedSnapshot === true && input.acceptPrunedOffWindowMessages === true;
     // Replay, snapshot, and live tail share one encoder and deduper: each must see every delivered record.
+    // Compact after delta encoding: a settling item's final chunk must match its full streamed text.
     const withLiveDedupe = <E, R>(stream: Stream.Stream<OrchestrationV2ThreadStreamItem, E, R>) => {
       const withDeltas = textDeltas ? withLiveTextDeltas(stream) : stream;
-      return dedupeBodies
-        ? Stream.suspend(() => Stream.map(withDeltas, makeLiveBodyDeduper()))
+      const compacted = compactItemBodies
+        ? Stream.map(withDeltas, compactThreadStreamItemForWire)
         : withDeltas;
+      return dedupeBodies
+        ? Stream.suspend(() => Stream.map(compacted, makeLiveBodyDeduper()))
+        : compacted;
     };
     const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
 
@@ -1293,7 +1304,13 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
         useBoundedSnapshot
           ? threadManagement.getThreadSnapshotWindow(input.threadId, {
               rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
-              deferWork: input.acceptDeferredWork === true,
+              deferWork:
+                input.acceptDeferredWork === true
+                  ? input.acceptDeferredTurns === true
+                    ? "turn"
+                    : true
+                  : false,
+              pruneOffWindowMessages,
               userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
             })
           : threadManagement.getThreadSnapshot(input.threadId)
@@ -1314,9 +1331,13 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
             compactTurnItems: input.acceptCompactTurnItems === true,
             dedupeBodies,
             compactIds: input.acceptCompactIds === true,
+            compactItemBodies,
+            pruneOffWindowMessages,
           })
         : (() => {
-            const projection = projectThreadProjectionForWire(snapshot.projection);
+            const projection = projectThreadProjectionForWire(snapshot.projection, {
+              compactItemBodies,
+            });
             return {
               kind: "snapshot" as const,
               snapshotSequence,
@@ -2258,13 +2279,15 @@ export const layerWsRpc = (
             { worktreePath: input.worktreePath },
             "Failed to load the worktree's threads",
           ).pipe(Effect.map(({ threads }) => ({ threadIds: threads.map((thread) => thread.id) }))),
-        [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) =>
-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+        [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
+          const pruneOffWindowMessages = input.acceptPrunedOffWindowMessages === true;
+          return Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(
               // Bound compatibility snapshots so pre-pagination clients cannot materialize unlimited transcripts.
               threadManagement
                 .getThreadSnapshotWindow(input.threadId, {
                   rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
+                  pruneOffWindowMessages,
                 })
                 .pipe(
                   Effect.map(
@@ -2272,6 +2295,7 @@ export const layerWsRpc = (
                       buildBoundedThreadProjection({
                         projection: projectThreadProjectionForWire(snapshot.projection),
                         snapshotSequence: snapshot.snapshotSequence,
+                        pruneOffWindowMessages,
                       }).projection,
                   ),
                   Effect.mapError(
@@ -2284,7 +2308,8 @@ export const layerWsRpc = (
                   ),
                 ),
             ),
-          ),
+          );
+        },
         [ORCHESTRATION_V2_WS_METHODS.launchThread]: (input) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": input.commandId,
