@@ -271,19 +271,36 @@ if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
       printf 'Enabling user.%s uses doas/sudo once to create /etc/init.d/user.%s and start your user OpenRC instance.\n' "$svc_user" "$svc_user" >/dev/tty
       printf 'MelisCode and its agents then run and update completely rootless under %s.\n' "$user_rc_dir" >/dev/tty
       if prompt_yes_no "Enable OpenRC user services for ${svc_user} and install MelisCode rootless?" "n"; then
+        svc_uid="$(id -u)"
+        svc_group="$(id -gn)"
+        user_conf_tmp="${tmp_dir}/user.confd"
+        mkdir -p "${user_rc_dir}/init.d" "${user_rc_dir}/conf.d" "${user_rc_dir}/runlevels/default"
+        cat >"$user_conf_tmp" <<EOF
+# Created by MelisCode installer so openrc-user has XDG_RUNTIME_DIR on boot.
+export XDG_RUNTIME_DIR="/run/user/${svc_uid}"
+checkpath -d -o "${svc_user}:${svc_group}" -m 0700 "\${XDG_RUNTIME_DIR}"
+EOF
         run_root ln -sf /etc/init.d/user "/etc/init.d/user.${svc_user}"
+        if [ ! -f "/etc/conf.d/user.${svc_user}" ]; then
+          run_root install -m 0644 "$user_conf_tmp" "/etc/conf.d/user.${svc_user}"
+        fi
         if ! rc-update show default 2>/dev/null | grep -qw "user.${svc_user}"; then
           run_root rc-update add "user.${svc_user}" default
         fi
-        if ! rc-service "user.${svc_user}" status >/dev/null 2>&1; then
-          run_root rc-service "user.${svc_user}" start
+        if rc-service "user.${svc_user}" status >/dev/null 2>&1 || run_root rc-service "user.${svc_user}" start; then
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${svc_uid}}"
+          has_openrc_user=1
+          openrc_scope="user"
+          install_openrc=1
+        else
+          printf 'Could not start user.%s; falling back to system OpenRC service option.\n' "$svc_user" >/dev/tty
+          if prompt_yes_no "Set up MelisCode as a system OpenRC service instead (runs strictly as ${svc_user}, never root)?" "n"; then
+            openrc_scope="system"
+            install_openrc=1
+          else
+            install_openrc=0
+          fi
         fi
-        if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
-          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-        fi
-        has_openrc_user=1
-        openrc_scope="user"
-        install_openrc=1
       else
         install_openrc=0
       fi
