@@ -4,18 +4,15 @@
 # Falls back to the pure-JS server archive (requires Node.js 22+) on other platforms.
 #
 #   curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | MELISCODE_OPENRC=1 sh
 #
 # Options:
-#   --openrc                   Install/update & start Alpine OpenRC service (same as MELISCODE_OPENRC=1)
+#   --openrc                   Install/update & start Alpine OpenRC service without prompting
+#   --no-openrc                Skip Alpine OpenRC setup without prompting
 #
 # Environment:
 #   MELISCODE_VERSION          Exact release tag to install (default: v0.1.2)
 #   MELISCODE_HOME             MelisCode data directory (default: ~/.meliscode)
 #   MELISCODE_INSTALL_BIN_DIR  Where the `meliscode` command goes (default: ~/.local/bin)
-#   MELISCODE_OPENRC           Set to 1 on Alpine to configure /etc/init.d/meliscode (default: 0)
-#   MELISCODE_HOST             Host for new OpenRC config (default: 127.0.0.1; use 0.0.0.0 for LAN/WireGuard)
-#   MELISCODE_PORT             Port for new OpenRC config (default: 3772)
 set -eu
 
 repo="sivteck/meliscode"
@@ -29,11 +26,12 @@ version="${tag#v}"
 base_url="https://github.com/${repo}/releases/download/${tag}"
 meliscode_home="${MELISCODE_HOME:-$HOME/.meliscode}"
 bin_dir="${MELISCODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
-install_openrc="${MELISCODE_OPENRC:-0}"
+install_openrc="${MELISCODE_OPENRC:-ask}"
 
 for arg in "$@"; do
   case "$arg" in
     --openrc) install_openrc=1 ;;
+    --no-openrc) install_openrc=0 ;;
     *)
       printf '\nmeliscode install: unknown option: %s\n' "$arg" >&2
       exit 1
@@ -82,6 +80,27 @@ run_root() {
   else
     fail "root privileges (or doas/sudo) are required to configure /etc/init.d/meliscode"
   fi
+}
+
+prompt_yes_no() {
+  prompt="$1"
+  default_ans="$2"
+  if ! [ -r /dev/tty ]; then
+    [ "$default_ans" = "y" ]
+    return
+  fi
+  if [ "$default_ans" = "y" ]; then
+    printf '%s [Y/n] ' "$prompt" >/dev/tty
+  else
+    printf '%s [y/N] ' "$prompt" >/dev/tty
+  fi
+  IFS= read -r reply </dev/tty || reply=""
+  case "$reply" in
+    y|Y|yes|YES) return 0 ;;
+    n|N|no|NO) return 1 ;;
+    "") [ "$default_ans" = "y" ] && return 0 || return 1 ;;
+    *) return 1 ;;
+  esac
 }
 
 need_cmd tar
@@ -186,18 +205,154 @@ mv -f "$wrapper_tmp" "$wrapper"
 
 printf '\nInstalled MelisCode %s to %s\n' "$tag" "$wrapper"
 
+has_openrc=0
+has_openrc_user=0
+if command -v rc-service >/dev/null 2>&1 && command -v rc-update >/dev/null 2>&1; then
+  has_openrc=1
+  if [ "$(id -u)" -ne 0 ] && rc-service --user -l >/dev/null 2>&1 && rc-update --user show >/dev/null 2>&1; then
+    has_openrc_user=1
+  fi
+fi
+
+user_rc_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rc"
+user_initd="${user_rc_dir}/init.d/meliscode"
+user_confd="${user_rc_dir}/conf.d/meliscode"
+
+openrc_scope=""
+if [ "$has_openrc_user" -eq 1 ]; then
+  openrc_scope="user"
+elif [ "$has_openrc" -eq 1 ]; then
+  openrc_scope="system"
+fi
+if [ -x "$user_initd" ] && [ "$has_openrc_user" -eq 1 ]; then
+  openrc_scope="user"
+elif [ -x /etc/init.d/meliscode ] && [ "$has_openrc" -eq 1 ] && [ ! -x "$user_initd" ]; then
+  openrc_scope="system"
+fi
+
+if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
+  if [ -r /dev/tty ]; then
+    printf '\n'
+    if [ "$openrc_scope" = "user" ]; then
+      if [ -x "$user_initd" ]; then
+        if prompt_yes_no "Update and restart user OpenRC service meliscode?" "y"; then
+          install_openrc=1
+        else
+          install_openrc=0
+        fi
+      else
+        if prompt_yes_no "OpenRC user services detected. Set up rootless MelisCode background service (no doas/sudo needed)?" "n"; then
+          install_openrc=1
+        else
+          install_openrc=0
+        fi
+      fi
+    else
+      svc_user="$(id -un)"
+      if [ -x /etc/init.d/meliscode ]; then
+        printf 'System OpenRC service detected (uses doas/sudo only to update /etc/init.d/meliscode; MelisCode runs strictly as %s, never root).\n' "$svc_user" >/dev/tty
+        if prompt_yes_no "Update and restart system OpenRC service meliscode?" "y"; then
+          install_openrc=1
+        else
+          install_openrc=0
+        fi
+      else
+        printf 'OpenRC detected (rootless user services are not active on this host).\n' >/dev/tty
+        printf 'Setting up a system service uses doas/sudo only to install /etc/init.d/meliscode and register it with rc-update.\n' >/dev/tty
+        printf 'MelisCode and its agents still run strictly as %s (never root).\n' "$svc_user" >/dev/tty
+        if prompt_yes_no "Set up MelisCode as a system OpenRC background service?" "n"; then
+          install_openrc=1
+        else
+          install_openrc=0
+        fi
+      fi
+    fi
+  else
+    install_openrc=0
+  fi
+fi
+
 if [ "$install_openrc" = "1" ]; then
-  if ! command -v rc-service >/dev/null 2>&1 || ! command -v rc-update >/dev/null 2>&1; then
+  if [ "$has_openrc" -eq 0 ]; then
     fail "OpenRC (rc-service / rc-update) was not found on this system"
   fi
   svc_user="$(id -un)"
   svc_group="$(id -gn)"
-  svc_host="${MELISCODE_HOST:-127.0.0.1}"
+  conf_target="/etc/conf.d/meliscode"
+  if [ "$openrc_scope" = "user" ]; then
+    conf_target="$user_confd"
+  fi
+  svc_host="${MELISCODE_HOST:-}"
+  if [ -z "$svc_host" ]; then
+    if [ ! -f "$conf_target" ] && [ -r /dev/tty ] && prompt_yes_no "Listen on 0.0.0.0 for LAN / WireGuard access?" "n"; then
+      svc_host="0.0.0.0"
+    else
+      svc_host="127.0.0.1"
+    fi
+  fi
   svc_port="${MELISCODE_PORT:-3772}"
   init_tmp="${tmp_dir}/meliscode.initd"
   conf_tmp="${tmp_dir}/meliscode.confd"
 
-  cat >"$init_tmp" <<'EOF'
+  if [ "$openrc_scope" = "user" ]; then
+    cat >"$init_tmp" <<'EOF'
+#!/sbin/openrc-run
+
+name="meliscode"
+description="MelisCode server (user service)"
+
+: "${MELISCODE_HOME:=${HOME}/.meliscode}"
+: "${MELISCODE_BIN:=${HOME}/.local/bin/meliscode}"
+: "${MELISCODE_HOST:=127.0.0.1}"
+: "${MELISCODE_PORT:=3772}"
+: "${MELISCODE_LOG:=${MELISCODE_HOME}/logs/openrc.log}"
+
+command="${MELISCODE_BIN}"
+command_args="serve"
+command_background="yes"
+
+supervisor="supervise-daemon"
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/${RC_SVCNAME}-${USER:-user}.pid"
+output_log="${MELISCODE_LOG}"
+error_log="${MELISCODE_LOG}"
+
+start_pre() {
+  export PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  export MELISCODE_HOME
+  export MELISCODE_HOST
+  export MELISCODE_PORT
+  mkdir -p "$(dirname "${MELISCODE_LOG}")"
+}
+EOF
+
+    cat >"$conf_tmp" <<EOF
+# Configuration for ${user_initd} (rootless OpenRC user service)
+MELISCODE_HOME="${meliscode_home}"
+MELISCODE_BIN="${wrapper}"
+MELISCODE_HOST="${svc_host}"
+MELISCODE_PORT="${svc_port}"
+EOF
+
+    mkdir -p "${user_rc_dir}/init.d" "${user_rc_dir}/conf.d"
+    install -m 0755 "$init_tmp" "$user_initd"
+    if [ ! -f "$user_confd" ]; then
+      install -m 0644 "$conf_tmp" "$user_confd"
+    else
+      printf 'Keeping existing %s\n' "$user_confd"
+    fi
+
+    if ! rc-update --user show default 2>/dev/null | grep -qw meliscode; then
+      rc-update --user add meliscode default
+    fi
+
+    if rc-service --user meliscode status >/dev/null 2>&1; then
+      rc-service --user meliscode restart
+    else
+      rc-service --user meliscode start
+    fi
+    printf 'Rootless OpenRC user service meliscode is enabled and running.\n'
+  else
+    cat >"$init_tmp" <<'EOF'
 #!/sbin/openrc-run
 
 name="meliscode"
@@ -238,7 +393,7 @@ start_pre() {
 }
 EOF
 
-  cat >"$conf_tmp" <<EOF
+    cat >"$conf_tmp" <<EOF
 # Configuration for /etc/init.d/meliscode (OpenRC)
 MELISCODE_USER="${svc_user}"
 MELISCODE_GROUP="${svc_group}"
@@ -248,27 +403,28 @@ MELISCODE_HOST="${svc_host}"
 MELISCODE_PORT="${svc_port}"
 EOF
 
-  run_root install -m 0755 "$init_tmp" /etc/init.d/meliscode
-  if [ ! -f /etc/conf.d/meliscode ]; then
-    run_root install -m 0644 "$conf_tmp" /etc/conf.d/meliscode
-  else
-    printf 'Keeping existing /etc/conf.d/meliscode\n'
-  fi
+    run_root install -m 0755 "$init_tmp" /etc/init.d/meliscode
+    if [ ! -f /etc/conf.d/meliscode ]; then
+      run_root install -m 0644 "$conf_tmp" /etc/conf.d/meliscode
+    else
+      printf 'Keeping existing /etc/conf.d/meliscode\n'
+    fi
 
-  if ! rc-update show default 2>/dev/null | grep -qw meliscode; then
-    run_root rc-update add meliscode default
-  fi
+    if ! rc-update show default 2>/dev/null | grep -qw meliscode; then
+      run_root rc-update add meliscode default
+    fi
 
-  if rc-service meliscode status >/dev/null 2>&1; then
-    run_root rc-service meliscode restart
-  else
-    run_root rc-service meliscode start
+    if rc-service meliscode status >/dev/null 2>&1; then
+      run_root rc-service meliscode restart
+    else
+      run_root rc-service meliscode start
+    fi
+    printf 'OpenRC service meliscode is enabled and running (as %s).\n' "$svc_user"
   fi
-  printf 'OpenRC service meliscode is enabled and running.\n'
-elif [ -x /etc/init.d/meliscode ] && command -v rc-service >/dev/null 2>&1; then
-  if rc-service meliscode status >/dev/null 2>&1; then
-    printf '\nNote: OpenRC service meliscode is running; restart it to use %s:\n  rc-service meliscode restart\n' "$tag"
-  fi
+elif [ "$has_openrc_user" -eq 1 ] && [ -x "$user_initd" ] && rc-service --user meliscode status >/dev/null 2>&1; then
+  printf '\nNote: OpenRC user service meliscode is running; restart it to use %s:\n  rc-service --user meliscode restart\n' "$tag"
+elif [ -x /etc/init.d/meliscode ] && [ "$has_openrc" -eq 1 ] && rc-service meliscode status >/dev/null 2>&1; then
+  printf '\nNote: OpenRC service meliscode is running; restart it to use %s:\n  rc-service meliscode restart\n' "$tag"
 fi
 
 case ":${PATH}:" in
