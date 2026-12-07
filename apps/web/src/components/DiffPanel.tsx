@@ -23,6 +23,7 @@ import {
   DownloadIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
+  MailIcon,
   PilcrowIcon,
   Rows3Icon,
   TextWrapIcon,
@@ -34,6 +35,7 @@ import * as Schema from "effect/Schema";
 import { memo, type MouseEvent, useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
+import { EmailGitPatchDialog } from "./diffs/EmailGitPatchDialog";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
@@ -664,6 +666,7 @@ export default function DiffPanel({
           : gt`Loading changes...`;
   const hasExportablePatch = typeof selectedPatch === "string" && selectedPatch.trim().length > 0;
   const [patchCopied, setPatchCopied] = useState(false);
+  const [emailPatchOpen, setEmailPatchOpen] = useState(false);
   const copyGitPatch = () => {
     if (!hasExportablePatch || !selectedPatch) return;
     void navigator.clipboard.writeText(selectedPatch).then(
@@ -1643,6 +1646,34 @@ export default function DiffPanel({
             >
               <DownloadIcon className="size-3.5" />
             </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={gt`Email git patch`}
+                  onClick={() => setEmailPatchOpen(true)}
+                />
+              }
+              label={gt`Email git patch`}
+            >
+              <MailIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+            {emailPatchOpen && selectedPatch ? (
+              <EmailGitPatchDialog
+                open={emailPatchOpen}
+                onOpenChange={setEmailPatchOpen}
+                patch={selectedPatch}
+                meta={{
+                  repoName: threadFolderName || undefined,
+                  branch: activeThread?.branch ?? undefined,
+                  fileCount: diffFileKeys.length,
+                  additions: diffLineStat.additions,
+                  deletions: diffLineStat.deletions,
+                }}
+              />
+            ) : null}
           </>
         )}
         {canRefreshGitDiff && (
