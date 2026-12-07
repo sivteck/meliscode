@@ -380,7 +380,7 @@ output_log="${MELISCODE_LOG}"
 error_log="${MELISCODE_LOG}"
 
 start_pre() {
-  export PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  export PATH="${HOME}/.local/bin:${PATH}"
   export MELISCODE_HOME
   export MELISCODE_HOST
   export MELISCODE_PORT
@@ -451,7 +451,7 @@ start_pre() {
   local user_home
   user_home="$(dirname "${MELISCODE_HOME}")"
   export HOME="${user_home}"
-  export PATH="${user_home}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  export PATH="${user_home}/.local/bin:${PATH}"
   export MELISCODE_HOME
   export MELISCODE_HOST
   export MELISCODE_PORT
