@@ -81,6 +81,15 @@ MelisCode supports running multiple models in parallel from any new draft thread
 
 ---
 
+## Security & Supply-Chain Hardening
+
+- **Local-only release builds:** Release archives are built locally (no GitHub Actions build workflows or CI signing secrets) and verified with SHA-256 checksums in `scripts/install.sh`.
+- **Post-quantum release signing (NIST FIPS 204 `ML-DSA-65`):** `scripts/pqc-sign.mjs` signs and verifies release checksums (`SHA256SUMS.txt`) using Node 26's native `node:crypto` `ml-dsa-65` implementation with zero external dependencies.
+- **Hardened `pnpm` policy:** `pnpm-workspace.yaml` and `.npmrc` enforce a 7-day quarantine on new package versions (`minimumReleaseAge: 10080`), provenance downgrade protection (`trustPolicy: no-downgrade`), `blockExoticSubdeps: true`, exact pins (`save-exact=true`), disabled pre/post lifecycle scripts, and a strict `allowBuilds` allowlist.
+- **Zero GitHub Actions workflows:** Release builds are local-only and the website is served directly from the `gh-pages` branch (no CI runners or third-party Actions).
+
+---
+
 ## Local Development & Building
 
 ```bash
