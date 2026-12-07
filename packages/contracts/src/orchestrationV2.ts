@@ -1418,6 +1418,7 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
     Schema.Struct({
       nativeThreadId: Schema.String,
       status: Schema.Literals(["pending", "injected", "inline"]),
+      runId: Schema.optional(RunId),
       itemIds: Schema.Array(TurnItemId),
       omittedItemIds: Schema.optional(Schema.Array(TurnItemId)),
     }),
@@ -1719,12 +1720,48 @@ export const OrchestrationV2Checkpoint = Schema.Struct({
   ordinalWithinScope: NonNegativeInt,
   appRunOrdinal: Schema.NullOr(PositiveInt),
   ref: CheckpointRef,
+  conversationOnly: Schema.optional(Schema.Literal(true)),
   status: Schema.Literals(["ready", "missing", "error", "stale"]),
   files: Schema.Array(OrchestrationV2CheckpointFileSummary),
   filesTotal: Schema.optionalKey(OrchestrationV2CheckpointFileTotals),
   capturedAt: Schema.DateTimeUtc,
 });
 export type OrchestrationV2Checkpoint = typeof OrchestrationV2Checkpoint.Type;
+
+/** A baseline materialized by a later run has no snapshot attributable to the kept run. */
+export function isIntermediateCheckpointBaseline(
+  checkpoint: Pick<OrchestrationV2Checkpoint, "appRunOrdinal" | "ordinalWithinScope" | "runId">,
+): boolean {
+  return (
+    checkpoint.appRunOrdinal === null &&
+    checkpoint.runId === null &&
+    checkpoint.ordinalWithinScope > 0
+  );
+}
+
+export function findProviderHandoffAtRewindBoundary(
+  providerThread: OrchestrationV2ProviderThread,
+  predecessor: OrchestrationV2Run | undefined,
+  handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>,
+): OrchestrationV2ContextHandoff | undefined {
+  if (
+    predecessor?.status !== "failed" ||
+    predecessor.checkpointId !== null ||
+    predecessor.providerThreadId === null ||
+    predecessor.providerThreadId === providerThread.id ||
+    providerThread.firstRunOrdinal !== predecessor.ordinal + 1
+  )
+    return undefined;
+  const sourceId = predecessor.providerThreadId;
+  return handoffs.find(
+    (handoff) =>
+      handoff.toProviderThreadId === providerThread.id &&
+      handoff.fromProviderThreadIds.includes(sourceId) &&
+      handoff.coveredRunOrdinals.to === predecessor.ordinal &&
+      handoff.strategy === "full_thread_summary" &&
+      handoff.status === "ready",
+  );
+}
 
 /**
  * The checkpoint a file rewind to run `targetOrdinal` restores a tracked repository to, given that
@@ -4540,6 +4577,8 @@ export const OrchestrationV2SubscribeThreadInput = Schema.Struct({
   /** The client restores `*Omitted` bodies from records it already holds. */
   acceptDedupedBodies: Schema.optionalKey(Schema.Boolean),
   acceptCompactIds: Schema.optionalKey(Schema.Boolean),
+  /** The client applies incremental text-delta items for streaming text, reasoning, and plans. */
+  acceptTextDeltas: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2SubscribeThreadInput = typeof OrchestrationV2SubscribeThreadInput.Type;
 
@@ -4647,6 +4686,45 @@ const OrchestrationV2UnknownThreadStreamEvent = Schema.Struct({
   ),
 );
 
+const OrchestrationV2ThreadTextDelta = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("text-delta"),
+    sequence: NonNegativeInt,
+    target: Schema.Literal("message"),
+    id: MessageId,
+    mirrorItemId: Schema.optionalKey(TurnItemId),
+    offset: NonNegativeInt,
+    chunk: Schema.String,
+    occurredAt: Schema.DateTimeUtc,
+    updatedAt: Schema.optionalKey(Schema.DateTimeUtc),
+    mirrorUpdatedAt: Schema.optionalKey(Schema.DateTimeUtc),
+    done: Schema.optionalKey(Schema.Literal(true)),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("text-delta"),
+    sequence: NonNegativeInt,
+    target: Schema.Literal("turn-item"),
+    id: TurnItemId,
+    offset: NonNegativeInt,
+    chunk: Schema.String,
+    occurredAt: Schema.DateTimeUtc,
+    updatedAt: Schema.optionalKey(Schema.DateTimeUtc),
+    done: Schema.optionalKey(Schema.Literal(true)),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("text-delta"),
+    sequence: NonNegativeInt,
+    target: Schema.Literal("plan"),
+    id: PlanId,
+    mirrorItemId: Schema.optionalKey(TurnItemId),
+    offset: NonNegativeInt,
+    chunk: Schema.String,
+    occurredAt: Schema.DateTimeUtc,
+    mirrorUpdatedAt: Schema.optionalKey(Schema.DateTimeUtc),
+  }),
+]);
+export type OrchestrationV2ThreadTextDelta = typeof OrchestrationV2ThreadTextDelta.Type;
+
 export const OrchestrationV2ThreadStreamItem = withRecordIdTable(
   Schema.Union([
     Schema.Struct({
@@ -4667,6 +4745,7 @@ export const OrchestrationV2ThreadStreamItem = withRecordIdTable(
       sequence: NonNegativeInt,
       event: OrchestrationV2DomainEvent,
     }),
+    ...OrchestrationV2ThreadTextDelta.members,
     OrchestrationV2UnknownThreadStreamEvent,
   ]),
   (item) => (item.kind === "snapshot" ? "projection" : undefined),

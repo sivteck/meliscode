@@ -12,6 +12,30 @@ const serverDir = NodePath.join(repoRoot, "apps", "server");
 const serverDistDir = NodePath.join(serverDir, "dist");
 const outDir = NodePath.join(repoRoot, "dist");
 
+const leakedViteVars = Object.keys(process.env).filter(
+  (key) => key.startsWith("VITE_") && process.env[key]?.trim(),
+);
+if (leakedViteVars.length > 0) {
+  console.error(
+    `Refusing to package release with VITE_* env vars set: ${leakedViteVars.join(", ")}`,
+  );
+  process.exit(1);
+}
+
+const FORBIDDEN_STAGE_FILES = /(^|\/)(\.env(\..+)?|.*\.(key|pem|p12))$/i;
+function assertNoSecretsInStage(dir) {
+  for (const entry of NodeFS.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules") continue;
+    const full = NodePath.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      assertNoSecretsInStage(full);
+    } else if (FORBIDDEN_STAGE_FILES.test(entry.name)) {
+      console.error(`Refusing to package forbidden secret/key file: ${full}`);
+      process.exit(1);
+    }
+  }
+}
+
 if (
   !NodeFS.existsSync(NodePath.join(serverDistDir, "bin.mjs")) ||
   !NodeFS.existsSync(NodePath.join(serverDistDir, "client", "index.html"))
@@ -79,6 +103,8 @@ try {
     },
   );
 
+  assertNoSecretsInStage(stageDir);
+
   NodeFS.mkdirSync(outDir, { recursive: true });
   const archiveName = "meliscode-server.tar.gz";
   const archivePath = NodePath.join(outDir, archiveName);
@@ -89,7 +115,24 @@ try {
   const hash = NodeCrypto.createHash("sha256")
     .update(NodeFS.readFileSync(archivePath))
     .digest("hex");
-  NodeFS.writeFileSync(`${archivePath}.sha256`, `${hash}  ${archiveName}\n`);
+  const shaPath = `${archivePath}.sha256`;
+  NodeFS.writeFileSync(shaPath, `${hash}  ${archiveName}\n`);
+
+  const pqcKeyPath =
+    process.env.MELISCODE_PQC_KEY ||
+    NodePath.join(
+      NodeOS.homedir(),
+      ".config",
+      "meliscode-release-keys",
+      "meliscode-release-mldsa65.key",
+    );
+  if (NodeFS.existsSync(pqcKeyPath)) {
+    NodeChildProcess.execFileSync(
+      process.execPath,
+      [NodePath.join(repoRoot, "scripts", "pqc-sign.mjs"), "sign", shaPath, "--key", pqcKeyPath],
+      { stdio: "inherit" },
+    );
+  }
 
   const sizeMb = (NodeFS.statSync(archivePath).size / (1024 * 1024)).toFixed(1);
   console.log(`\nPackaged ${archivePath} (${sizeMb} MB, sha256: ${hash})`);
