@@ -209,6 +209,7 @@ has_openrc=0
 has_openrc_user=0
 openrc_version=""
 openrc_supports_user=0
+orig_xdg_runtime_dir="${XDG_RUNTIME_DIR:-}"
 if command -v rc-service >/dev/null 2>&1 && command -v rc-update >/dev/null 2>&1; then
   has_openrc=1
   if command -v openrc >/dev/null 2>&1; then
@@ -278,13 +279,18 @@ if [ "$install_openrc" = "ask" ] && [ "$has_openrc" -eq 1 ]; then
         cat >"$user_conf_tmp" <<EOF
 # Created by MelisCode installer so openrc-user has XDG_RUNTIME_DIR on boot.
 export XDG_RUNTIME_DIR="/run/user/${svc_uid}"
-checkpath -d -m 0755 /run/user
-checkpath -d -o "${svc_user}:${svc_group}" -m 0700 "\${XDG_RUNTIME_DIR}"
+if [ "\${RC_CMD:-}" = "start" ] && [ "\$(id -u)" -eq 0 ]; then
+  checkpath -d -m 0755 /run/user
+  checkpath -d -o "${svc_user}:${svc_group}" -m 0700 "\${XDG_RUNTIME_DIR}"
+fi
 EOF
         run_root ln -sf /etc/init.d/user "/etc/init.d/user.${svc_user}"
         if [ ! -f "/etc/conf.d/user.${svc_user}" ] || grep -q '^# Created by MelisCode installer' "/etc/conf.d/user.${svc_user}" 2>/dev/null; then
           run_root install -m 0644 "$user_conf_tmp" "/etc/conf.d/user.${svc_user}"
         fi
+        run_root mkdir -p "/run/user/${svc_uid}"
+        run_root chown "${svc_user}:${svc_group}" "/run/user/${svc_uid}"
+        run_root chmod 0700 "/run/user/${svc_uid}"
         if ! rc-update show default 2>/dev/null | grep -qw "user.${svc_user}"; then
           run_root rc-update add "user.${svc_user}" default
         fi
@@ -408,6 +414,9 @@ EOF
       rc-service --user meliscode start
     fi
     printf 'Rootless OpenRC user service meliscode is enabled and running.\n'
+    if [ -z "$orig_xdg_runtime_dir" ]; then
+      printf '\nTo run `rc-service --user meliscode ...` in future shells, add to ~/.profile:\n  export XDG_RUNTIME_DIR="/run/user/%s"\n' "$(id -u)"
+    fi
   else
     cat >"$init_tmp" <<'EOF'
 #!/sbin/openrc-run
