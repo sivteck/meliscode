@@ -136,6 +136,7 @@ import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "./config.ts";
+import * as ServerUpdater from "./serverUpdater.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -2779,9 +2780,34 @@ export const layerWsRpc = (
         [WS_METHODS.providerInstallCancel]: (input) => providerInstallation.cancel(input),
         [WS_METHODS.providerInstallSubscribe]: (input) => providerInstallation.subscribe(input),
         [WS_METHODS.providerInstallRemove]: (input) => providerInstallation.remove(input),
-        [WS_METHODS.serverUpdateServer]: () => removedFeature("server.updateServer"),
-        [WS_METHODS.serverGetNpmRelease]: () => Effect.succeed(null),
-        [WS_METHODS.serverUpdateServerWithProgress]: () => Stream.empty,
+        [WS_METHODS.serverUpdateServer]: (input) =>
+          Effect.gen(function* () {
+            const platform = yield* HostProcess.Platform;
+            const arch = yield* HostProcess.Architecture;
+            return yield* ServerUpdater.performSelfUpdate({
+              targetVersion: input.targetVersion,
+              meliscodeHome: serverConfig.baseDir,
+              platform,
+              arch,
+              scheduleRespawn: ServerUpdater.scheduleServerRespawn,
+            });
+          }),
+        [WS_METHODS.serverGetNpmRelease]: (input) =>
+          ServerUpdater.checkLatestGitHubRelease(input.spec),
+        [WS_METHODS.serverUpdateServerWithProgress]: (input) =>
+          Stream.unwrap(
+            Effect.gen(function* () {
+              const platform = yield* HostProcess.Platform;
+              const arch = yield* HostProcess.Architecture;
+              return ServerUpdater.performSelfUpdateStream({
+                targetVersion: input.targetVersion,
+                meliscodeHome: serverConfig.baseDir,
+                platform,
+                arch,
+                scheduleRespawn: ServerUpdater.scheduleServerRespawn,
+              });
+            }),
+          ),
         [WS_METHODS.serverCommitDesktopUpdate]: () => removedFeature("server.commitDesktopUpdate"),
         [WS_METHODS.serverUpsertKeybinding]:
           /* Request instrumentation already owns the span; keep this helper in that context. */

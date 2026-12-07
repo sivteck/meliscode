@@ -6,13 +6,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/sivteck/meliscode/main/scripts/install.sh | sh
 #
 # Environment:
-#   MELISCODE_VERSION          exact release tag to install (default: v0.1.0)
+#   MELISCODE_VERSION          exact release tag to install (default: v0.1.1)
 #   MELISCODE_HOME             MelisCode data directory (default: ~/.meliscode)
 #   MELISCODE_INSTALL_BIN_DIR  where the `meliscode` command goes (default: ~/.local/bin)
 set -eu
 
 repo="sivteck/meliscode"
-default_version="v0.1.0"
+default_version="v0.1.1"
 tag="${MELISCODE_VERSION:-$default_version}"
 case "$tag" in
   v*) ;;

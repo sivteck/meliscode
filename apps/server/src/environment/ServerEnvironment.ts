@@ -20,6 +20,7 @@ import * as ServerConfig from "../config.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { isInstalledRuntimeLayout } from "../serverUpdater.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 
@@ -273,6 +274,14 @@ export const make = Effect.gen(function* () {
       freshContext: true,
       scheduledTaskThreadModes: true,
       npmReleaseLookup: true,
+      ...(isInstalledRuntimeLayout(serverConfig.baseDir, process.execPath) ||
+      isInstalledRuntimeLayout(serverConfig.baseDir, process.argv[1] ?? "") ||
+      process.env.MELISCODE_ENABLE_SELF_UPDATE === "1"
+        ? {
+            serverSelfUpdate: "respawn" as const,
+            serverSelfUpdateProgress: true,
+          }
+        : {}),
       voiceTranscription: false,
       cloudVoiceTranscription: true,
       ...(serverInstallation === null ? {} : { serverInstallation }),
