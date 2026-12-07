@@ -108,9 +108,31 @@ try {
   NodeFS.mkdirSync(outDir, { recursive: true });
   const archiveName = "meliscode-server.tar.gz";
   const archivePath = NodePath.join(outDir, archiveName);
-  NodeChildProcess.execFileSync("tar", ["-czf", archivePath, "-C", stageRoot, "meliscode-server"], {
-    stdio: "inherit",
-  });
+  const tarFlags =
+    NodeOS.platform() === "darwin"
+      ? [
+          "--no-xattrs",
+          "--no-mac-metadata",
+          "--no-acls",
+          "--no-fflags",
+          "--uid",
+          "0",
+          "--gid",
+          "0",
+          "--uname",
+          "",
+          "--gname",
+          "",
+        ]
+      : ["--no-xattrs", "--no-acls", "--no-selinux", "--owner=0", "--group=0", "--numeric-owner"];
+  NodeChildProcess.execFileSync(
+    "tar",
+    [...tarFlags, "-czf", archivePath, "-C", stageRoot, "meliscode-server"],
+    {
+      stdio: "inherit",
+      env: { ...process.env, COPYFILE_DISABLE: "1" },
+    },
+  );
 
   const hash = NodeCrypto.createHash("sha256")
     .update(NodeFS.readFileSync(archivePath))

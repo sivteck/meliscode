@@ -25,7 +25,6 @@ import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
   resolveFffNativeDependencies,
-  STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
@@ -697,15 +696,36 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     );
   } else {
     // npm rejects Linux hardlink entries; macOS pnpm clones and bsdtar lacks this flag.
+    const metadataFlags =
+      hostPlatform === "darwin"
+        ? [
+            "--no-xattrs",
+            "--no-mac-metadata",
+            "--no-acls",
+            "--no-fflags",
+            "--uid",
+            "0",
+            "--gid",
+            "0",
+            "--uname",
+            "",
+            "--gname",
+            "",
+          ]
+        : [
+            ...(input.platform === "linux" ? ["--hard-dereference"] : []),
+            "--no-xattrs",
+            "--no-acls",
+            "--no-selinux",
+            "--owner=0",
+            "--group=0",
+            "--numeric-owner",
+          ];
     yield* runCommand(
-      ChildProcess.make("tar", [
-        ...(input.platform === "linux" && hostPlatform === "linux" ? ["--hard-dereference"] : []),
-        "-czf",
-        archivePath,
-        "-C",
-        stageRoot,
-        stem,
-      ]),
+      ChildProcess.make("tar", [...metadataFlags, "-czf", archivePath, "-C", stageRoot, stem], {
+        env: { COPYFILE_DISABLE: "1" },
+        extendEnv: true,
+      }),
       "tar (gzip)",
     );
   }
