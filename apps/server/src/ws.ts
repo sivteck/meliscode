@@ -149,11 +149,13 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import {
+  SHELL_EVENT_BATCH_SIZE,
   applyShellStreamWireOptions,
   bufferShellLiveStream,
   coalesceShellApplicationEvents,
   composeShellStreamWithEnrichment,
   dedupeShellEnrichment,
+  guardShellChains,
   loadOlderSettledThreadsPage,
   loadShellSnapshotParts,
   shellStreamItemFromEnrichmentRefresh,
@@ -1624,10 +1626,9 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
 
     const toShellStream = <E, R>(stream: Stream.Stream<ShellApplicationEvent, E, R>) =>
       stream.pipe(
-        Stream.groupedWithin(512, Duration.millis(50)),
+        Stream.groupedWithin(SHELL_EVENT_BATCH_SIZE, Duration.millis(50)),
         Stream.mapEffect((events) => projectShellItems(Array.from(events))),
         Stream.flatMap(Stream.fromIterable),
-        skipUnchangedThreadShells,
       );
 
     const liveFrom = (afterSequence: number) =>
@@ -1674,9 +1675,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     );
 
     // Subscribe before loading for racing enrichments; initial refresh covers pre-subscription completions and cold HTTP snapshots.
-    const completionMarker =
+    const completionMarker = (throughSequence?: number) =>
       input.requestCompletionMarker === true
-        ? Stream.make({ kind: "synchronized" as const })
+        ? Stream.make({
+            kind: "synchronized" as const,
+            ...(throughSequence === undefined ? {} : { throughSequence }),
+          })
         : Stream.empty;
     const initialSnapshotItems = (loaded: {
       readonly snapshot: OrchestrationV2ShellSnapshot;
@@ -1699,8 +1703,24 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         }),
       );
     // Drain initial frames before merging enrichment with live events so marked refreshes cannot precede the initial frame.
-    const completionThenLive = (afterSequence: number) =>
-      Stream.concat(completionMarker, liveFrom(afterSequence));
+    const completionThenLive = (
+      afterSequence: number,
+      replayed?: ReadonlyArray<ShellApplicationEvent>,
+    ) => {
+      // A verified replay advances the cursor even when every event was filtered out.
+      const marker = completionMarker(replayed === undefined ? undefined : afterSequence);
+      const live = liveFrom(afterSequence);
+      if (!replayed?.length) return Stream.concat(marker, live);
+
+      // Batch only the finite replay and its marker. Waiting for a live event would stall sync.
+      const initial = Stream.concat(toShellStream(Stream.fromIterable(replayed)), marker);
+      return Stream.concat(
+        input.requestCompletionMarker === true && replayed.length <= SHELL_EVENT_BATCH_SIZE
+          ? Stream.rechunk(initial, SHELL_EVENT_BATCH_SIZE + 1)
+          : initial,
+        live,
+      );
+    };
 
     const stream = yield* Effect.gen(function* () {
       if (input.afterSequence === undefined) {
@@ -1735,11 +1755,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         startImmediately: true,
       });
       subagentThreadIds = new Set(yield* threadManagement.listActiveSubagentThreadIds());
-      let tail = completionThenLive(highWater);
+      let replayed: ReadonlyArray<ShellApplicationEvent> | undefined;
       if (input.afterSequence < highWater) {
         // Read before replying: the range is budgeted above, and a prune pass during the read
         // publishes its boundary first, so the recheck below catches deleted rows.
-        const replayed = yield* applicationEvents
+        const events = yield* applicationEvents
           .readApplicationEvents({
             afterSequence: input.afterSequence,
             throughSequence: highWater,
@@ -1752,10 +1772,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
           yield* Fiber.interrupt(projectMetadata);
           return yield* fromSnapshot;
         }
-        tail = Stream.concat(
-          toShellStream(Stream.fromIterable(replayed.map(toShellApplicationEvent))),
-          tail,
-        );
+        replayed = events.map(toShellApplicationEvent);
       }
       const loaded = yield* Fiber.join(projectMetadata);
       return composeShellStreamWithEnrichment({
@@ -1767,7 +1784,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
             knownProjectIdentities: input.knownProjectIdentities,
           }),
         }),
-        tail,
+        tail: completionThenLive(highWater, replayed),
         enrichment: enrichmentRefreshes,
       });
     }).pipe(
@@ -1780,7 +1797,25 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       ),
     );
 
-    return applyShellStreamWireOptions(stream.pipe(dedupeShellEnrichment), {
+    // Trimmed snapshots leave out chains that a child waking later needs again.
+    const guarded =
+      input.omitIdleSubagents === true || input.omitOlderSettled === true
+        ? stream.pipe(
+            guardShellChains(
+              loadSnapshot().pipe(
+                Effect.map((loaded) => loaded.snapshot),
+                Effect.provideService(
+                  ProjectEnrichmentService.ProjectEnrichmentService,
+                  projectEnrichment,
+                ),
+              ),
+            ),
+          )
+        : stream;
+    const deduped = (
+      input.acceptShellDeltas === true ? guarded : skipUnchangedThreadShells(guarded)
+    ).pipe(dedupeShellEnrichment);
+    return applyShellStreamWireOptions(deduped, {
       compactShell: input.compactShell === true,
       compactIds: input.compactIds === true,
       acceptShellDeltas: input.acceptShellDeltas === true,

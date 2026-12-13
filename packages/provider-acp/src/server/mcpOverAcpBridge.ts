@@ -1,4 +1,4 @@
-// @effect-diagnostics globalJsonInEffect:off
+// @effect-diagnostics globalJsonInEffect:off -- serializes an opaque MCP message for the HTTP body; no schema describes it
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -159,7 +159,7 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(fun
             () => response.body?.cancel().catch(() => undefined) ?? Promise.resolve(),
           );
           return yield* new AcpMcpOverAcpError({
-            message: `MelisCode MCP endpoint responded with HTTP ${response.status}.`,
+            message: `T3 Code MCP endpoint responded with HTTP ${response.status}.`,
           });
         }
         const payloads = [...(yield* Stream.runCollect(responsePayloads(response, bridgeError)))];
@@ -211,7 +211,7 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(fun
       });
       if (!response.ok && response.status !== 404) {
         return yield* new AcpMcpOverAcpError({
-          message: `MelisCode MCP endpoint rejected disconnect with HTTP ${response.status}.`,
+          message: `T3 Code MCP endpoint rejected disconnect with HTTP ${response.status}.`,
         });
       }
       yield* Effect.promise(
@@ -224,7 +224,7 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(fun
         orElse: () =>
           Effect.fail(
             new AcpMcpOverAcpError({
-              message: "MelisCode MCP endpoint did not answer disconnect.",
+              message: "T3 Code MCP endpoint did not answer disconnect.",
             }),
           ),
       }),

@@ -5,17 +5,25 @@ import type {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
-import { ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  OrchestrationV2ShellStreamItem as ShellStreamItemSchema,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import {
+  applyShellStreamWireOptions,
   bufferShellLiveStream,
   coalesceShellApplicationEvents,
   composeShellStreamWithEnrichment,
@@ -601,6 +609,78 @@ describe("skipUnchangedThreadShells", () => {
           ...projected([[4, "turn-item.updated"]]),
         ]);
         expect(sent).toEqual([1, 3]);
+      }),
+  );
+
+  it.effect(
+    "emits a thread.patched clearing activeRunId and activityRunStatus when a run completes under compact shell deltas",
+    () =>
+      Effect.gen(function* () {
+        const runId = RunId.make("run:pi-1");
+        const runningThread = shell("pi-thread", {
+          providerInstanceId: ProviderInstanceId.make("pi"),
+          modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "claude-sonnet-4" },
+          status: "running",
+          latestRunId: runId,
+          activeRunId: runId,
+          activityRunStatus: "running",
+          activityRunStartedAt: at(1000),
+          latestRunRequestedAt: at(1000),
+          latestRunStartedAt: at(1000),
+          latestRunCompletedAt: null,
+          updatedAt: at(1000),
+        });
+        const completedThread = shell("pi-thread", {
+          providerInstanceId: ProviderInstanceId.make("pi"),
+          modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "claude-sonnet-4" },
+          status: "completed",
+          latestRunId: runId,
+          activeRunId: null,
+          activityRunStatus: null,
+          activityRunStartedAt: null,
+          latestRunRequestedAt: at(1000),
+          latestRunStartedAt: at(1000),
+          latestRunCompletedAt: at(2000),
+          updatedAt: at(2000),
+        });
+        const items = yield* applyShellStreamWireOptions(
+          Stream.fromIterable<OrchestrationV2ShellStreamItem>([
+            {
+              kind: "snapshot",
+              snapshot: {
+                ...emptyShellSnapshot,
+                snapshotSequence: 1,
+                threads: [runningThread],
+              },
+            },
+            {
+              kind: "thread.updated",
+              sequence: 2,
+              location: "active",
+              thread: completedThread,
+            },
+          ]),
+          { compactShell: true, compactIds: true, acceptShellDeltas: true },
+        ).pipe(Stream.runCollect);
+
+        const codec = Schema.toCodecJson(ShellStreamItemSchema);
+        const wireRoundTrip = Array.from(items, (item) =>
+          Schema.decodeUnknownSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(item)))),
+        );
+        expect(wireRoundTrip[1]).toEqual({
+          kind: "thread.patched",
+          sequence: 2,
+          location: "active",
+          threadId: ThreadId.make("pi-thread"),
+          patch: {
+            status: "completed",
+            activeRunId: null,
+            activityRunStatus: null,
+            activityRunStartedAt: null,
+            latestRunCompletedAt: at(2000),
+            updatedAt: at(2000),
+          },
+        });
       }),
   );
 });

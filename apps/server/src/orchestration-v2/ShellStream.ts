@@ -46,6 +46,7 @@ type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: n
 const SHELL_RESUME_MAX_GAP = 1_000;
 // Row counts do not bound large tool payloads; sum stored JSON bytes in SQL and snapshot above budget.
 const SHELL_REPLAY_PAYLOAD_BUDGET_BYTES = 8 * 1024 * 1024;
+export const SHELL_EVENT_BATCH_SIZE = 512;
 
 /**
  * Whether the events after a shell cursor can be replayed. The socket resume and the HTTP
@@ -994,6 +995,11 @@ export function skipUnchangedThreadShells<E, R>(
     return stream.pipe(
       Stream.filterEffect((item) =>
         Effect.map(Clock.currentTimeMillis, (now) => {
+          if (item.kind === "snapshot") {
+            // The client now holds the snapshot's rows, not the ones sent before it.
+            if (item.resolvedRepositoryIdentityRoots === undefined) lastSent.clear();
+            return true;
+          }
           if (item.kind === "thread.removed") {
             lastSent.delete(item.threadId);
             return true;
@@ -1051,3 +1057,109 @@ export function shellStreamItemFromThreadShell(input: {
     threadId: input.stored.event.threadId,
   };
 }
+
+/** Where a client's walk from a row goes next: its parent, or nowhere once the row is listed. */
+const nextInWalk = (thread: OrchestrationV2ThreadShell) =>
+  isListedThreadLineage(thread.lineage) ? null : thread.lineage.parentThreadId;
+
+/** A live child row's walk must reach its listed ancestor to show what it is doing there. */
+const needsChain = (thread: OrchestrationV2ThreadShell) =>
+  !isListedThreadLineage(thread.lineage) && isLiveSubagentShell(thread);
+
+function firstMissingAncestor(
+  thread: OrchestrationV2ThreadShell,
+  held: ReadonlyMap<string, string | null>,
+): string | undefined {
+  const seen = new Set<string>();
+  let id: string | null = nextInWalk(thread);
+  while (id !== null && !seen.has(id)) {
+    seen.add(id);
+    const next = held.get(id);
+    if (next === undefined) return id;
+    id = next;
+  }
+  return undefined;
+}
+
+interface ShellChainState {
+  /** Rows the client holds, each with where its walk goes next. */
+  held: Map<string, string | null>;
+  /** Whether `held` is every row the client holds, as after a snapshot. */
+  complete: boolean;
+  /** The latest snapshot's sequence; items at or below it are already in it. */
+  coveredThrough: number;
+  /**
+   * Ancestors the latest snapshot left out of its own live chains. They are archived or deleted,
+   * so another snapshot would not hold them either.
+   */
+  absent: ReadonlySet<string>;
+}
+
+function holdSnapshot(state: ShellChainState, snapshot: OrchestrationV2ShellSnapshot) {
+  state.held = new Map(snapshot.threads.map((thread) => [thread.id, nextInWalk(thread)]));
+  state.complete = true;
+  state.coveredThrough = snapshot.snapshotSequence;
+  state.absent = new Set(
+    snapshot.threads.flatMap((thread) => {
+      const missing = needsChain(thread) ? firstMissingAncestor(thread, state.held) : undefined;
+      return missing === undefined ? [] : [missing];
+    }),
+  );
+}
+
+/**
+ * Clients commit a cursor per delta, so a live child goes out only after its walk's rows, else a
+ * snapshot (which holds every live chain) replaces it. Runs after the live buffer, which can move a
+ * parent after its child. A resumed stream knows only rows it sent, and trusts the root.
+ */
+export const guardShellChains =
+  <E2, R2>(loadSnapshot: Effect.Effect<OrchestrationV2ShellSnapshot, E2, R2>) =>
+  <E, R>(stream: Stream.Stream<OrchestrationV2ShellStreamItem, E, R>) =>
+    stream.pipe(
+      Stream.mapAccumArrayEffect(
+        (): ShellChainState => ({
+          held: new Map(),
+          complete: false,
+          coveredThrough: -1,
+          absent: new Set(),
+        }),
+        (state, items) =>
+          Effect.gen(function* () {
+            const sent: Array<OrchestrationV2ShellStreamItem> = [];
+            for (const item of items) {
+              if (item.kind === "snapshot") {
+                if (item.resolvedRepositoryIdentityRoots === undefined) {
+                  holdSnapshot(state, item.snapshot);
+                }
+                sent.push(item);
+                continue;
+              }
+              if ("sequence" in item && item.sequence <= state.coveredThrough) continue;
+              if (item.kind === "thread.removed") state.held.delete(item.threadId);
+              if (item.kind === "thread.updated") {
+                const thread = item.thread;
+                if (item.location !== "active") {
+                  state.held.delete(thread.id);
+                } else {
+                  const missing = needsChain(thread)
+                    ? firstMissingAncestor(thread, state.held)
+                    : undefined;
+                  if (
+                    missing !== undefined &&
+                    !state.absent.has(missing) &&
+                    (state.complete || missing !== thread.lineage.rootThreadId)
+                  ) {
+                    const snapshot = yield* loadSnapshot;
+                    holdSnapshot(state, snapshot);
+                    sent.push({ kind: "snapshot", snapshot });
+                    if (item.sequence <= state.coveredThrough) continue;
+                  }
+                  state.held.set(thread.id, nextInWalk(thread));
+                }
+              }
+              sent.push(item);
+            }
+            return [state, sent] as const;
+          }),
+      ),
+    );
