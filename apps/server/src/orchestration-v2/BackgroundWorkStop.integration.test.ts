@@ -55,11 +55,11 @@ const stopEarlierBackgroundWork = ({
 }) =>
   Effect.gen(function* () {
     const cwd = yield* checkpointWorkspace("background-work-stop");
-    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
-    const started: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
-    const interrupts: ProviderAdapter.ProviderAdapterV2InterruptInput[] = [];
+    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
+    const started: ProviderAdapter.ProviderAdapterTurnInput[] = [];
+    const interrupts: ProviderAdapter.ProviderAdapterInterruptInput[] = [];
     const interruptCalls = yield* Queue.unbounded<void>();
-    const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
       instanceId,
       driver,
       getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),

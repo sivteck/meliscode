@@ -85,7 +85,7 @@ export interface InheritedBackgroundTurnItemRoute {
 }
 
 type ProviderTerminalEvent = Extract<
-  ProviderAdapter.ProviderAdapterV2Event,
+  ProviderAdapter.ProviderAdapterEvent,
   { readonly type: "turn.terminal" }
 >;
 
@@ -183,7 +183,7 @@ function isRunOwnedSubagentTerminalStatus(
   return status === "interrupted" || status === "failed" || status === "cancelled";
 }
 
-function streamedThreadId(event: ProviderAdapter.ProviderAdapterV2Event): ThreadId | null {
+function streamedThreadId(event: ProviderAdapter.ProviderAdapterEvent): ThreadId | null {
   if (event.type === "message.updated") return event.message.threadId;
   if (event.type === "turn_item.updated") return event.turnItem.threadId;
   return null;
@@ -400,7 +400,7 @@ export function makeProviderEventRoutingState(input: {
 }
 
 export function routeProviderEvent(
-  event: ProviderAdapter.ProviderAdapterV2Event,
+  event: ProviderAdapter.ProviderAdapterEvent,
   input: ProviderEventRouteIdentity,
   state: ProviderEventRoutingState,
 ): readonly [boolean, ProviderEventRoutingState] {
@@ -641,7 +641,7 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly commandId: CommandId;
   readonly appThread: OrchestrationV2AppThread;
   readonly providerSessionId: ProviderSessionId;
-  readonly session: ProviderAdapter.ProviderAdapterV2SessionRuntime;
+  readonly session: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly run: OrchestrationV2Run;
   readonly rootNode: OrchestrationV2ExecutionNode;
   readonly checkpointScope: OrchestrationV2CheckpointScope;
@@ -682,15 +682,15 @@ export interface RunExecutionServiceV2StartRootRunInput {
    * returning that session's thread, or undefined to let the start fail.
    */
   readonly recoverLostNativeSession?: (
-    turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
-    error: ProviderAdapter.ProviderAdapterV2Error,
+    turnInput: ProviderAdapter.ProviderAdapterTurnInput,
+    error: ProviderAdapter.ProviderAdapterError,
   ) => Effect.Effect<
     OrchestrationV2ProviderThread | undefined,
-    ProviderAdapter.ProviderAdapterV2Error
+    ProviderAdapter.ProviderAdapterError
   >;
-  readonly message: ProviderAdapter.ProviderAdapterV2TurnMessage;
+  readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
-  readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
 }
 
 type RunBaselineInput = Pick<
@@ -1486,7 +1486,7 @@ export const layer: Layer.Layer<
         );
         // Runs for every provider event, including streamed text updates; avoid a per-event span.
         const trackChildLifecycle = Effect.fnUntraced(function* (
-          event: ProviderAdapter.ProviderAdapterV2Event,
+          event: ProviderAdapter.ProviderAdapterEvent,
           deliverable: boolean,
         ) {
           const routing = yield* Ref.get(eventRouting);
@@ -1704,7 +1704,7 @@ export const layer: Layer.Layer<
         const reservedHeldTurnItemIds = new Set<TurnItemId>();
         // Per-event routing and lifecycle bookkeeping share the run's tracing boundary.
         const routeEvent = Effect.fnUntraced(function* (
-          event: ProviderAdapter.ProviderAdapterV2Event,
+          event: ProviderAdapter.ProviderAdapterEvent,
         ) {
           const previous = yield* Ref.get(eventRouting);
           const [accepted, routing] = routeProviderEvent(event, routeIdentity, previous);
@@ -1784,8 +1784,8 @@ export const layer: Layer.Layer<
         });
         // Per-event ingestion avoids adding a span for every provider snapshot.
         const ingestDelivered = Effect.fnUntraced(function* (
-          event: ProviderAdapter.ProviderAdapterV2Event,
-          deliveredEvent: ProviderAdapter.ProviderAdapterV2Event,
+          event: ProviderAdapter.ProviderAdapterEvent,
+          deliveredEvent: ProviderAdapter.ProviderAdapterEvent,
         ) {
           const rootTerminalAlreadySeen = yield* Ref.get(rootTerminalSeen);
           const isRootProviderThreadUpdate =
@@ -1881,7 +1881,7 @@ export const layer: Layer.Layer<
           event,
           accepted,
         }: {
-          event: ProviderAdapter.ProviderAdapterV2Event;
+          event: ProviderAdapter.ProviderAdapterEvent;
           accepted: boolean;
         }) {
           if (!accepted) return;
@@ -2005,7 +2005,7 @@ export const layer: Layer.Layer<
             // the shared commit. Only a hint: ingestion decides again when the snapshot runs.
             // Untraced: it runs for every snapshot.
             Effect.fnUntraced(function* (
-              event: ProviderAdapter.ProviderAdapterV2Event | { readonly type: "idle_flush" },
+              event: ProviderAdapter.ProviderAdapterEvent | { readonly type: "idle_flush" },
             ) {
               if (event.type === "idle_flush" || (yield* Ref.get(rootTerminalSeen))) return false;
               // The first held snapshot of a turn item still reserves its position.

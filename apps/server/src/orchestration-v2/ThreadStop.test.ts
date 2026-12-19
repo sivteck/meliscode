@@ -59,7 +59,7 @@ const adapter = {
   getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Runs here never reach a provider"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = ThreadManagementService.layer.pipe(
   Layer.provideMerge(
@@ -1824,10 +1824,10 @@ it.effect.each([
       const otherInstanceId = ProviderInstanceId.make("codex-other");
       const eventQueues = new Map<
         ProviderSessionId,
-        Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>
+        Queue.Queue<ProviderAdapter.ProviderAdapterEvent>
       >();
-      const started: Array<ProviderAdapter.ProviderAdapterV2TurnInput> = [];
-      const interrupted: Array<ProviderAdapter.ProviderAdapterV2InterruptInput> = [];
+      const started: Array<ProviderAdapter.ProviderAdapterTurnInput> = [];
+      const interrupted: Array<ProviderAdapter.ProviderAdapterInterruptInput> = [];
       let opened = 0;
       // Fresh context on a one-thread-per-session provider puts the follow-up on its own session.
       // The session itself reports shared threads so fresh-context cleanup leaves the stopped
@@ -1843,7 +1843,7 @@ it.effect.each([
         : CodexProviderCapabilitiesV2;
       const liveAdapter = (
         instanceId: ProviderInstanceId,
-      ): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+      ): ProviderAdapter.ProviderAdapter["Service"] => ({
         ...adapter,
         instanceId,
         getCapabilities: () => Effect.succeed(adapterCapabilities),
@@ -1851,7 +1851,7 @@ it.effect.each([
           Effect.gen(function* () {
             opened += 1;
             const now = yield* DateTime.now;
-            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
             eventQueues.set(input.providerSessionId, events);
             return {
               instanceId,
@@ -2173,12 +2173,12 @@ it.effect("Stop reaches the provider while a steer on the same turn is still run
     const cwd = yield* checkpointWorkspace("thread-stop-behind-steer");
     const driver = adapter.driver;
     const steerStarted = yield* Deferred.make<void>();
-    const blockingSteerAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const blockingSteerAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
       ...adapter,
       openSession: (input) =>
         Effect.gen(function* () {
           const now = yield* DateTime.now;
-          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
           return {
             instanceId,
             driver,

@@ -896,7 +896,7 @@ const seedRollbackHistory = Effect.gen(function* () {
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open: () =>
             Effect.succeed({
-              rollbackThread: (input: ProviderAdapter.ProviderAdapterV2RollbackThreadInput) =>
+              rollbackThread: (input: ProviderAdapter.ProviderAdapterRollbackThreadInput) =>
                 Effect.sync(() => {
                   const target = input.target;
                   const count =

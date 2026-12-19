@@ -23,18 +23,18 @@ const workId = ProviderInstanceId.make("codex_work");
 
 const makeAdapter = (
   instanceId: ProviderInstanceId,
-): ProviderAdapter.ProviderAdapterV2["Service"] =>
+): ProviderAdapter.ProviderAdapter["Service"] =>
   ({
     instanceId,
     driver,
     getCapabilities: () => Effect.die("capabilities are not used by this registry test"),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: () => Effect.die("sessions are not used by this registry test"),
-  }) as ProviderAdapter.ProviderAdapterV2["Service"];
+  }) as ProviderAdapter.ProviderAdapter["Service"];
 
 const makeInstance = (
   instanceId: ProviderInstanceId,
-  orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"],
+  orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"],
   version: string | null = null,
   refreshedVersion = version,
 ): ProviderInstance => ({

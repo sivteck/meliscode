@@ -1903,7 +1903,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
 
   const providerSessionIdFor = (input: {
-    readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
+    readonly adapter: ProviderAdapter.ProviderAdapter["Service"];
     readonly providerInstanceId: ProviderInstanceId;
     readonly threadId: ThreadId;
   }) =>
@@ -6320,12 +6320,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         } satisfies PendingOrchestrationEffectV2,
       ]);
     }
-    // A provider that never sent a terminal event may never answer its steers either.
-    // Retire them with the interrupted run so its checkpoint and the next send can start.
-    return {
-      effectTypes: ["provider-turn.steer"],
-      reason: `Run ${run.id} was interrupted during steer delivery.`,
-    } as const;
   });
 
   const dispatchProviderSessionDetach = Effect.fn("orchestrationV2.dispatch.providerSessionDetach")(
@@ -13522,12 +13516,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         } satisfies PendingOrchestrationEffectV2,
       ]);
     }
-    // A provider that never sent a terminal event may never answer its steers either.
-    // Retire them with the interrupted run so its checkpoint and the next send can start.
-    return {
-      effectTypes: ["provider-turn.steer"],
-      reason: `Run ${run.id} was interrupted during steer delivery.`,
-    } as const;
   });
 
   const subagentCount = (threadId: ThreadId) =>
