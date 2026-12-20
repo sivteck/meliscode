@@ -5,6 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
+import { melisClient } from "@t3tools/provider-melis/client";
 import { piClient } from "@t3tools/provider-pi/client";
 
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
@@ -41,6 +42,7 @@ export const providerClients = makeProviderClientRegistry([
     settingsSchema: AntigravitySettings,
   },
   piClient,
+  melisClient,
 ]);
 
 export function getProviderClient(driver: string | null | undefined) {

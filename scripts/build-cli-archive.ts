@@ -635,6 +635,42 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const outputExecutableName = input.platform === "win" ? "meliscode.exe" : "meliscode";
   yield* Effect.log(`[cli-archive] Staging ${stem}...`);
   yield* fs.copyFile(builtExecutable, path.join(contentDir, outputExecutableName));
+
+  // Bundle static Go `melis` sandboxed harness binary alongside `meliscode`.
+  const melisSourceDir = path.join(repoRoot, "tools/melis");
+  if (yield* fs.exists(path.join(melisSourceDir, "go.mod"))) {
+    const goos = input.platform === "mac" ? "darwin" : input.platform === "win" ? "windows" : "linux";
+    const goarch = input.arch === "x64" ? "amd64" : "arm64";
+    const melisName = input.platform === "win" ? "melis.exe" : "melis";
+    const melisOut = path.join(contentDir, melisName);
+    yield* Effect.log(`[cli-archive] Building melis (${goos}/${goarch})...`);
+    yield* runCommand(
+      ChildProcess.make(
+        "go",
+        [
+          "build",
+          "-trimpath",
+          `-ldflags=-s -w -X main.Version=${input.version}`,
+          "-o",
+          melisOut,
+          "./cmd/melis",
+        ],
+        {
+          cwd: melisSourceDir,
+          env: {
+            CGO_ENABLED: "0",
+            GOOS: goos,
+            GOARCH: goarch,
+          },
+          extendEnv: true,
+        },
+      ),
+      `go build melis (${goos}/${goarch})`,
+    );
+    if (input.platform !== "win") {
+      yield* fs.chmod(melisOut, 0o755);
+    }
+  }
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   if (yield* fs.exists(resourceMonitorDir)) {
     yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));

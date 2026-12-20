@@ -10,13 +10,13 @@
 #   --no-openrc                Skip Alpine OpenRC setup without prompting
 #
 # Environment:
-#   MELISCODE_VERSION          Exact release tag to install (default: v0.1.5)
+#   MELISCODE_VERSION          Exact release tag to install (default: v0.1.6)
 #   MELISCODE_HOME             MelisCode data directory (default: ~/.meliscode)
 #   MELISCODE_INSTALL_BIN_DIR  Where the `meliscode` command goes (default: ~/.local/bin)
 set -eu
 
 repo="sivteck/meliscode"
-default_version="v0.1.5"
+default_version="v0.1.6"
 tag="${MELISCODE_VERSION:-$default_version}"
 case "$tag" in
   v*) ;;
@@ -202,6 +202,17 @@ EOF
 fi
 chmod +x "$wrapper_tmp"
 mv -f "$wrapper_tmp" "$wrapper"
+
+if [ -x "${runtime_dir}/current/melis" ]; then
+  melis_wrapper="${bin_dir}/melis"
+  melis_wrapper_tmp="${melis_wrapper}.tmp.$$"
+  cat >"$melis_wrapper_tmp" <<EOF
+#!/bin/sh
+exec "${runtime_dir}/current/melis" "\$@"
+EOF
+  chmod +x "$melis_wrapper_tmp"
+  mv -f "$melis_wrapper_tmp" "$melis_wrapper"
+fi
 
 printf '\nInstalled MelisCode %s to %s\n' "$tag" "$wrapper"
 

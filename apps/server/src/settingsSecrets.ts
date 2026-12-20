@@ -14,6 +14,7 @@ import {
   secretSettingsFields,
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
+import { melisClient } from "@t3tools/provider-melis/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import {
   readSecretFieldValues,
@@ -26,6 +27,7 @@ export const SECRET_REDACTED = "\u2022\u2022\u2022\u2022\u2022\u2022";
 
 const providerSecretFields = new Map([
   ["antigravity", secretSettingsFields(AntigravitySettings)],
+  [melisClient.driverKind, secretSettingsFields(melisClient.settingsSchema)],
   [piClient.driverKind, secretSettingsFields(piClient.settingsSchema)],
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);

@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,6 +28,7 @@
     "@effect/platform-node-shared": "catalog:",
     "@t3tools/provider-acp": "workspace:*",
     "@t3tools/provider-core": "workspace:*",
+    "@t3tools/provider-melis": "workspace:*",
     "@t3tools/provider-pi": "workspace:*",
     "@t3tools/source-control-core": "workspace:*",
     "@t3tools/source-control-definitions": "workspace:*",
