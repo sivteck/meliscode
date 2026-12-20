@@ -3,13 +3,16 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
+import * as newThread from "../hooks/useHandleNewThread";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
+import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import * as entities from "../state/entities";
 import * as projectsState from "../state/projects";
 import { Atom } from "effect/reactivity";
 import type { Project } from "../types";
+import { useUiStateStore } from "../uiStateStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 import * as dispatcher from "./dispatcher";
 
@@ -70,5 +73,59 @@ describe("new thread commands", () => {
         projectId: scenario.count === 1 ? "active" : "idle",
       });
     }
+  });
+
+  it("targets scoped project or sole visible environment project on chat.new", () => {
+    using _settings = vi.spyOn(settings, "getClientSettings").mockReturnValue({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+    });
+    const idleProject = project("idle");
+    const activeProject = project("active");
+    using _projects = vi.spyOn(entities, "readProjects").mockReturnValue([activeProject, idleProject]);
+    using _ready = vi
+      .spyOn(projectsState, "defaultProjectFallbackReadyAtom")
+      .mockReturnValue(Atom.make(true));
+    const handleNewThread = vi.fn().mockResolvedValue(undefined);
+    using _handler = vi.spyOn(newThread, "createNewThreadHandler").mockReturnValue(handleNewThread);
+    using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
+    const router = { state: { matches: [] } } as unknown as AnyRouter;
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    const idleKey = buildSidebarProjectSnapshots({
+      projects: [idleProject],
+      settings: {
+        sidebarProjectGroupingMode: DEFAULT_CLIENT_SETTINGS.sidebarProjectGroupingMode,
+        sidebarProjectGroupingOverrides: DEFAULT_CLIENT_SETTINGS.sidebarProjectGroupingOverrides,
+      },
+      primaryEnvironmentId: null,
+      resolveEnvironmentLabel: () => null,
+    })[0]!.projectKey;
+    const previous = useUiStateStore.getState();
+    stack.defer(() => useUiStateStore.setState(previous, true));
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
+
+    const start = () =>
+      register.mock.calls[0]![0]["chat.new"]!({
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      } as unknown as KeyboardEvent);
+
+    start();
+    expect(openPicker).not.toHaveBeenCalled();
+    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+
+    const remote = { ...project("remote"), environmentId: EnvironmentId.make("studio") };
+    _projects.mockReturnValue([idleProject, remote]);
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: [],
+      sidebarExcludedEnvironmentIds: [EnvironmentId.make("local")],
+    });
+    start();
+    expect(handleNewThread).toHaveBeenLastCalledWith({
+      environmentId: "studio",
+      projectId: "remote",
+    });
   });
 });
