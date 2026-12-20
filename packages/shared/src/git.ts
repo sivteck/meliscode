@@ -62,6 +62,33 @@ export function sanitizeFeatureBranchName(raw: string): string {
 
 const AUTO_FEATURE_BRANCH_FALLBACK = "feature/update";
 
+function nestedRefParentsUnder(refNames: ReadonlySet<string>, base: string): Set<string> {
+  const parents = new Set<string>();
+  const prefix = `${base}-`;
+  for (const refName of refNames) {
+    if (refName.startsWith(`${base}/`)) {
+      parents.add(base);
+    } else if (refName.startsWith(prefix)) {
+      const slash = refName.indexOf("/", prefix.length);
+      if (slash !== -1) parents.add(refName.slice(0, slash));
+    }
+  }
+  return parents;
+}
+
+export function resolveBranchNameSuffix(
+  existingRefs: ReadonlySet<string>,
+  base: string,
+  isLeaf = true,
+): string {
+  const nestedParents = isLeaf ? nestedRefParentsUnder(existingRefs, base) : undefined;
+  let candidate = base;
+  for (let suffix = 2; existingRefs.has(candidate) || nestedParents?.has(candidate); suffix++) {
+    candidate = `${base}-${suffix}`;
+  }
+  return candidate;
+}
+
 export function resolveAutoFeatureBranchName(
   existingBranchNames: readonly string[],
   preferredBranch?: string,
@@ -70,24 +97,13 @@ export function resolveAutoFeatureBranchName(
   const resolvedBase = sanitizeFeatureBranchName(
     preferred && preferred.length > 0 ? preferred : AUTO_FEATURE_BRANCH_FALLBACK,
   );
-  const existingNames = existingBranchNames.map((refName) => refName.toLowerCase());
-  const existingRefs = new Set(existingNames);
+  const existingRefs = new Set(existingBranchNames.map((refName) => refName.toLowerCase()));
   const parts = resolvedBase.split("/");
   let resolved = "";
 
   for (const [index, part] of parts.entries()) {
     const base = resolved ? `${resolved}/${part}` : part;
-    let candidate = base;
-    let suffix = 2;
-    while (
-      existingRefs.has(candidate) ||
-      (index === parts.length - 1 &&
-        existingNames.some((refName) => refName.startsWith(`${candidate}/`)))
-    ) {
-      candidate = `${base}-${suffix}`;
-      suffix += 1;
-    }
-    resolved = candidate;
+    resolved = resolveBranchNameSuffix(existingRefs, base, index === parts.length - 1);
   }
 
   return resolved;

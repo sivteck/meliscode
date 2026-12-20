@@ -973,6 +973,20 @@ function parseGitCheckoutProgressLine(
 
 const OUTPUT_LINE_SEPARATOR = /\r\n|\r|\n/;
 
+// With --output-indicator-new=~ only added lines start with "~". Records end at LF alone: a bare
+// CR is content, and Git takes one after the marker run as the whitespace that ends it.
+const ADDED_CONFLICT_BOUNDARY = /(?:^|\n)~(<+|>+)(?=[ \t\r\n])/g;
+
+// Git reads conflict-marker-size with atoi (a long clamped, then cut to an int) and uses 7
+// unless the result is positive.
+const conflictMarkerSize = (attribute: string | undefined) => {
+  const digits = /^[+-]?\d+/.exec(attribute ?? "")?.[0];
+  if (digits === undefined) return 7;
+  const long = BigInt.asIntN(64, BigInt(digits)) === BigInt(digits) ? BigInt(digits) : -1n;
+  const size = Number(BigInt.asIntN(32, long));
+  return size > 0 ? size : 7;
+};
+
 const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const lenientUtf8Decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 const gb18030Decoder = new TextDecoder("gb18030", { ignoreBOM: true });
@@ -4124,7 +4138,58 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     if (filePaths && filePaths.length > 0) {
       const fromStdin = yield* supportsPathspecFromFile(cwd);
       const selection = commitPathspecs(filePaths, fromStdin);
+      // read-tree and reset drop force-added ignored files, and add -A then refuses them.
+      const readStagedIgnored = Effect.fnUntraced(function* () {
+        // ls-files takes no pathspecs on stdin; stay well below Windows' command-line limit.
+        const chunks: Array<Array<string>> = [];
+        let chunkLength = 0;
+        for (const repoPath of filePaths) {
+          const pathspec = `:(top,literal)${repoPath}`;
+          const chunk = chunks.at(-1);
+          if (chunk === undefined || chunkLength + pathspec.length > 8_000) {
+            chunks.push([pathspec]);
+            chunkLength = pathspec.length;
+          } else {
+            chunk.push(pathspec);
+            chunkLength += pathspec.length + 1;
+          }
+        }
+        const outputs = yield* Effect.forEach(
+          chunks,
+          (chunk) =>
+            runGitStdoutWithOptions(
+              "GitVcsDriver.commit.stagedIgnored",
+              cwd,
+              [
+                "ls-files",
+                "--cached",
+                "--ignored",
+                "--exclude-standard",
+                "--stage",
+                "--full-name",
+                "-z",
+                "--",
+                ...chunk,
+              ],
+              { ...(env ? { env } : {}), maxOutputBytes: Number.POSITIVE_INFINITY },
+            ),
+          { concurrency: 4 },
+        );
+        const entries = new Map<string, string>();
+        for (const stdout of outputs) {
+          for (const [filePath, record] of indexEntriesByPath(stdout)) {
+            // Skip unmerged paths: they carry stages 1-3, not one force-added stage-0 entry.
+            const single = record.indexOf("\0") === record.length - 1;
+            if (single && record.slice(0, record.indexOf("\t")).endsWith(" 0")) {
+              entries.set(filePath, record);
+            }
+          }
+        }
+        return entries;
+      });
+      let stagedIgnored: Map<string, string>;
       if (env) {
+        stagedIgnored = yield* readStagedIgnored();
         const head = yield* executeGit(
           "GitVcsDriver.prepareCommitContext.head",
           cwd,
@@ -4201,17 +4266,44 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             detail: `Cannot commit selected files during a ${operation}. Commit all files to finish the ${operation}.`,
           });
         }
+        stagedIgnored = yield* readStagedIgnored();
         // A deletion already staged no longer matches git add unless we restore its index entry.
         yield* runGit("GitVcsDriver.commit.reset", cwd, ["reset", "--quiet", ...selection.args], {
           stdin: selection.stdin,
         });
       }
-      yield* runGit(
-        "GitVcsDriver.commit.addSelected",
-        cwd,
-        [...config, "add", "-A", ...selection.args],
-        { env, stdin: selection.stdin },
-      );
+      if (stagedIgnored.size > 0) {
+        // add -u refreshes the restored entries without tripping over ignored parent directories.
+        yield* runGit(
+          "GitVcsDriver.commit.restoreStagedIgnored",
+          cwd,
+          [...config, "update-index", "-z", "--index-info"],
+          { ...(env ? { env } : {}), stdin: [...stagedIgnored.values()].join("") },
+        );
+        const ignoredSelection = commitPathspecs([...stagedIgnored.keys()], fromStdin);
+        yield* runGit(
+          "GitVcsDriver.commit.addSelectedIgnored",
+          cwd,
+          [...config, "add", "-u", ...ignoredSelection.args],
+          { env, stdin: ignoredSelection.stdin },
+        );
+      }
+      const remainingFilePaths =
+        stagedIgnored.size > 0
+          ? filePaths.filter((filePath) => !stagedIgnored.has(filePath))
+          : filePaths;
+      if (remainingFilePaths.length > 0) {
+        const addSelection =
+          remainingFilePaths.length === filePaths.length
+            ? selection
+            : commitPathspecs(remainingFilePaths, fromStdin);
+        yield* runGit(
+          "GitVcsDriver.commit.addSelected",
+          cwd,
+          [...config, "add", "-A", ...addSelection.args],
+          { env, stdin: addSelection.stdin },
+        );
+      }
       return { ...selection, filePaths, fromStdin };
     } else {
       // add -A marks unmerged paths resolved, so refuse while one still has conflict markers.
@@ -4224,53 +4316,42 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         .split("\0")
         .filter((file) => file.length > 0);
       if (unmergedPaths.length > 0) {
-        const check = yield* executeGit(
-          "GitVcsDriver.commit.conflictMarkers",
-          cwd,
-          [
-            "-c",
-            "diff.relative=false",
-            "diff",
-            "--check",
-            "--no-color",
-            "--",
-            ...unmergedPaths.map((file) => `:(top,literal)${file}`),
-          ],
+        const operation = "GitVcsDriver.commit.conflictMarkers";
+        // check-attr reads paths from its own directory; unmerged paths start at the root.
+        const root = (yield* runGitStdout(operation, cwd, [
+          "rev-parse",
+          "--show-toplevel",
+        ])).replace(/\n$/, "");
+        const attributes = (yield* runGitStdoutWithOptions(
+          operation,
+          root,
+          ["check-attr", "-z", "--stdin", "conflict-marker-size"],
           {
             ...(env ? { env } : {}),
-            allowNonZeroExit: true,
-            maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
-            appendTruncationMarker: true,
+            stdin: `${unmergedPaths.join("\0")}\0`,
+            maxOutputBytes: Number.POSITIVE_INFINITY,
           },
-        );
-        const reports = check.stdout.split("\n");
+        )).split("\0");
         const conflicted: string[] = [];
-        let emptyTree: string | undefined;
-        for (const file of unmergedPaths) {
-          const markerLines = new Set(
-            reports.flatMap((line) => {
-              const match = line.startsWith(`${file}:`)
-                ? /^(\d+): leftover conflict marker$/.exec(line.slice(file.length + 1))
-                : null;
-              return match ? [Number(match[1]) - 1] : [];
-            }),
-          );
-          if (markerLines.size === 0) continue;
-          emptyTree ??= yield* readEmptyTreeHash(cwd);
-          // --check numbers lines after working-tree-encoding and clean filters; a diff from the
-          // empty tree prints that view. Read it in full so large resolved files can still commit.
-          const fileDiff = yield* runGitStdoutWithOptions(
-            "GitVcsDriver.commit.conflictMarkers",
+        for (const [index, file] of unmergedPaths.entries()) {
+          // Git merges text under -diff, yet diff --check skips whatever it calls binary. Read the
+          // lines added to "ours" as text, after working-tree-encoding and clean filters. Marker
+          // lines "ours" already holds are content.
+          const added = yield* runGitStdoutWithOptions(
+            operation,
             cwd,
             [
               "-c",
               "diff.relative=false",
               "diff",
+              "--ours",
+              "--text",
               "--no-color",
               "--no-ext-diff",
               "--no-textconv",
-              "--text",
-              emptyTree,
+              "--submodule=short",
+              "--unified=0",
+              "--output-indicator-new=~",
               "--",
               `:(top,literal)${file}`,
             ],
@@ -4279,7 +4360,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             Effect.mapError(
               (cause) =>
                 new GitCommandError({
-                  operation: "GitVcsDriver.commit.conflictMarkers",
+                  operation,
                   command: "git commit",
                   cwd,
                   detail: `Could not check ${file} for conflict markers.`,
@@ -4287,15 +4368,16 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                 }),
             ),
           );
-          const diffLines = fileDiff.split("\n");
-          const lines = diffLines
-            .slice(diffLines.findIndex((line) => line.startsWith("@@")) + 1)
-            .filter((line) => line.startsWith("+"))
-            .map((line) => line.slice(1));
-          // Git also reports a lone "=======", which is valid content such as a heading underline.
-          const reported = (marker: string) =>
-            lines.some((line, index) => markerLines.has(index) && line.startsWith(marker));
-          if (reported("<") && reported(">")) conflicted.push(file);
+          const markerSize = conflictMarkerSize(attributes[index * 3 + 2]);
+          // A lone "=======" is valid content such as a heading underline.
+          let hasOpen = false;
+          let hasClose = false;
+          for (const [, marker] of added.matchAll(ADDED_CONFLICT_BOUNDARY)) {
+            if (marker!.length !== markerSize) continue;
+            if (marker![0] === "<") hasOpen = true;
+            else hasClose = true;
+          }
+          if (hasOpen && hasClose) conflicted.push(file);
         }
         if (conflicted.length > 0) {
           return yield* new GitCommandError({
@@ -4314,6 +4396,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       );
     }
   });
+
+  // Git commits the full index, including staged submodule updates and paths outside cwd.
+  const commitDiff = [
+    "-c",
+    "diff.relative=false",
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--ignore-submodules=none",
+  ];
+  const diffCached = [...commitDiff, "--cached"];
 
   const prepareCommitContext: GitVcsDriver.GitVcsDriver["Service"]["prepareCommitContext"] =
     Effect.fn("prepareCommitContext")(function* (cwd, filePaths, options) {
@@ -4379,8 +4472,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           const stagedSummary = yield* runGitStdoutWithOptions(
             "GitVcsDriver.prepareCommitContext.stagedSummary",
             cwd,
-            // cwd can be a subdirectory; diff.relative would hide changes outside it.
-            ["-c", "diff.relative=false", "diff", "--cached", "--name-status"],
+            [...diffCached, "--name-status"],
             { env, maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES },
           ).pipe(Effect.map((stdout) => stdout.trim()));
           if (stagedSummary.length === 0) {
@@ -4401,17 +4493,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           const stagedPatch = yield* runGitStdoutWithOptions(
             "GitVcsDriver.prepareCommitContext.stagedPatch",
             cwd,
-            [
-              "-c",
-              "diff.relative=false",
-              "diff",
-              "--no-color",
-              "--no-ext-diff",
-              "--no-textconv",
-              "--cached",
-              "--patch",
-              "--minimal",
-            ],
+            [...diffCached, "--no-color", "--patch", "--minimal"],
             {
               env,
               maxOutputBytes: PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
@@ -4602,8 +4684,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     body,
     options?: GitVcsDriver.GitCommitOptions,
   ) {
-    const diff = ["-c", "diff.relative=false", "diff", "--no-ext-diff", "--no-textconv"];
-    const diffCached = [...diff, "--cached"];
     const requireExpectedBranch = Effect.fnUntraced(function* () {
       if (
         options?.expectedBranch !== undefined &&
@@ -4767,7 +4847,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       // --only commits from the hook's temporary index. Keep excluded entries that already
       // differed from the parent in the real index, even if the hook committed another version.
       const base = parent ?? (yield* readEmptyTreeHash(cwd));
-      const names = ["--name-only", "--no-renames", "--ignore-submodules=none", "-z"];
+      const names = ["--name-only", "--no-renames", "-z"];
       const output = {
         maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
         appendTruncationMarker: true,
@@ -4775,7 +4855,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const committed = yield* executeGit(
         "GitVcsDriver.commit.committedPaths",
         cwd,
-        [...diff, ...names, base, commitSha, "--"],
+        [...commitDiff, ...names, base, commitSha, "--"],
         output,
       );
       const selected = new Set(selection.filePaths);
@@ -4809,7 +4889,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               const advanced = yield* executeGit(
                 "GitVcsDriver.commit.advancedPaths",
                 cwd,
-                [...diff, ...names, commitSha, currentHead, "--"],
+                [...commitDiff, ...names, commitSha, currentHead, "--"],
                 output,
               );
               if (advanced.stdoutTruncated) {
