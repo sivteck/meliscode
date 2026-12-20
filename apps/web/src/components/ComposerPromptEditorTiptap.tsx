@@ -1378,8 +1378,20 @@ function ComposerPromptEditorTiptapInner(
         handleDOMEvents: {
           // Composer commands keep precedence; otherwise true skips the editor's keymaps without
           // preventDefault, so a bound app command still runs.
-          keydown: (_view, event) => {
+          keydown: (view, event) => {
             lastKeydownCodeRef.current = event.code;
+            // ProseMirror claims every Escape, which hides it from app commands such as stopping a turn.
+            if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
+              // Some browsers drop isComposing mid-composition; keep that Escape from app commands.
+              if (view.composing) {
+                event.stopPropagation();
+                return true;
+              }
+              if (view.someProp("handleKeyDown", (handler) => handler(view, event))) {
+                event.preventDefault();
+              }
+              return true;
+            }
             if (!isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();

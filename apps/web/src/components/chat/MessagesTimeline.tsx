@@ -48,9 +48,11 @@ import {
   useLayoutEffect,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type SyntheticEvent,
 } from "react";
 import {
@@ -352,6 +354,12 @@ interface MessagesTimelineProps {
   findQuery?: string;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
+  turnNavigationRef?: Ref<TimelineTurnNavigation>;
+}
+
+export interface TimelineTurnNavigation {
+  /** Jumps like the minimap arrows; false when there is no turn that way. */
+  step(direction: "previous" | "next"): boolean;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -403,6 +411,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   findQuery = "",
   activeFindMatch = null,
   findNavigationId = 0,
+  turnNavigationRef,
   latestRun,
   usageLimitRunId = null,
   announcedRun = null,
@@ -948,6 +957,36 @@ const ConversationTimeline = memo(function ConversationTimeline({
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1,
     );
   });
+
+  const selectMinimapItem = useStableCallback((item: { readonly rowIndex: number }) => {
+    navigateTimeline();
+    void listRef.current?.scrollToIndex({
+      index: item.rowIndex,
+      animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+    });
+  });
+
+  useImperativeHandle(turnNavigationRef, () => ({
+    step: (direction) => {
+      const resolvedCurrentIndex =
+        minimapCurrentIndex !== null &&
+        minimapCurrentIndex >= 0 &&
+        minimapCurrentIndex < minimapItems.length
+          ? minimapCurrentIndex
+          : null;
+      const item =
+        direction === "previous"
+          ? resolvedCurrentIndex === null
+            ? null
+            : (minimapItems[resolvedCurrentIndex - 1] ?? null)
+          : resolvedCurrentIndex === null || minimapAtEnd
+            ? null
+            : (minimapItems[resolvedCurrentIndex + 1] ?? null);
+      if (item) selectMinimapItem(item);
+      return item !== null;
+    },
+  }));
 
   const minimapRefreshFrameRef = useRef<number | null>(null);
   const scheduleMinimapRefresh = useStableCallback(() => {
@@ -1524,14 +1563,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               atEnd={minimapAtEnd}
               stripMap={minimapStripMap}
               onWheel={forwardMinimapWheel}
-              onSelect={(item) => {
-                navigateTimeline();
-                void listRef.current?.scrollToIndex({
-                  index: item.rowIndex,
-                  animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-                  viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-                });
-              }}
+              onSelect={selectMinimapItem}
             />
           </TooltipScrollDismissArea>
         </TimelineRowActivityCtx>

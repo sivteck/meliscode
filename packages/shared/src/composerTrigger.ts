@@ -178,8 +178,15 @@ export function isClearComposerCommand(text: string): boolean {
   return /^\/clear\s*$/i.test(text.trim());
 }
 
-/** `/side [prompt]`, or its alias `/btw [prompt]`, as the whole message. */
+export function isForkComposerCommand(text: string): boolean {
+  return text.trim().toLowerCase() === "/fork";
+}
+
+/**
+ * `/side [prompt]`, or its alias `/btw [prompt]`, as the whole message. A `/btw` repeated on the
+ * same line counts once. After `/side` it stays in the prompt, where it may name a path.
+ */
 export function parseSideChatCommand(text: string): { prompt: string } | null {
-  const match = /^\/(?:side|btw)(?:\s+([\s\S]*))?$/i.exec(text.trim());
-  return match ? { prompt: match[1]?.trim() ?? "" } : null;
+  const match = /^\/(?:side|btw(?:[^\S\n]+\/btw)*)(?=\s|$)[^\S\n]*([\s\S]*)$/i.exec(text.trim());
+  return match ? { prompt: (match[1] ?? "").trim() } : null;
 }

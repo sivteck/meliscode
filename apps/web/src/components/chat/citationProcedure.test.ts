@@ -29,21 +29,28 @@ function scriptedHistory(snapshots: ReadonlyArray<CitedThreadSnapshot | null>) {
   };
 }
 
-const notLoaded = { message: null, hasMoreHistory: true } satisfies CitedThreadSnapshot;
+const notLoaded = {
+  message: null,
+  hasMoreHistory: true,
+  deferredTurnFolds: 0,
+} satisfies CitedThreadSnapshot;
 
 describe("loadCitedHistory", () => {
   it("pages history toward a response outside the loaded window", async () => {
     const history = scriptedHistory([
       notLoaded,
       notLoaded,
-      { message: "assistant", hasMoreHistory: true },
+      { message: "assistant", hasMoreHistory: true, deferredTurnFolds: 0 },
     ]);
     await expect(history.run()).resolves.toEqual({ _tag: "found" });
     expect(history.loads).toBe(2);
   });
 
   it("reports an unavailable response once the thread has no more history", async () => {
-    const history = scriptedHistory([notLoaded, { message: null, hasMoreHistory: false }]);
+    const history = scriptedHistory([
+      notLoaded,
+      { message: null, hasMoreHistory: false, deferredTurnFolds: 0 },
+    ]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
       title: "The cited response is unavailable",

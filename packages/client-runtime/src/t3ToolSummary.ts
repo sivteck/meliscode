@@ -162,7 +162,7 @@ export function summarizeT3ToolCalls(
       ? undefined
       : `${id(call.input?.environmentId) ?? ""}\n${id(call.input?.projectId) ?? ""}\n${name}`;
   });
-  let label: string;
+  let label = "";
   switch (action) {
     case "delegate": {
       const count = countEntities(entityIds("taskId"));

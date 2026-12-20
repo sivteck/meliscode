@@ -1,5 +1,5 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveChatShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
@@ -41,6 +41,8 @@ const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
   "thread.steerQueuedMessage",
   "thread.editQueuedMessage",
+  "thread.previousTurn",
+  "thread.nextTurn",
 ]);
 // The narrow right panel renders as a sheet-popup, so it must not block closing itself.
 const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
@@ -125,6 +127,22 @@ interface ChatShortcutsInput {
 export function useChatShortcuts(input: ChatShortcutsInput) {
   const embedded = input.embedded === true;
   const composerElement = embedded ? (input.composerElement ?? null) : null;
+  const pendingStops = useRef(new WeakSet<KeyboardEvent>());
+  const deferEscapeStop = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return false;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null ||
+      input.getShortcutContext(event.target).modelPickerOpen
+    ) {
+      return true;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+    pendingStops.current.add(event);
+    return true;
+  };
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (event.target instanceof Element && event.target.closest("[data-keybinding-capture]")) {
       return;
@@ -168,13 +186,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       command === "rightPanel.toggleMaximized" ||
       command === "terminal.toggle";
     if (isBlockedByOpenLayer && document.querySelector(OPEN_LAYER) !== null) return;
-    // Escape dismisses any open layer, the narrow right panel sheet included, before it stops.
-    if (
-      command === "thread.stop" &&
-      event.key === "Escape" &&
-      document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
-    )
-      return;
+    if (command === "thread.stop" && deferEscapeStop(event)) return;
     const run =
       input.commands[command] ??
       composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
@@ -191,10 +203,10 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.preventDefault();
     event.stopPropagation();
   });
-  const dismissFind = useEffectEvent((event: KeyboardEvent) => {
+  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.key !== "Escape" ||
-      !input.threadFindActive ||
+      (!embedded && !input.enabled) ||
       event.defaultPrevented ||
       event.isComposing ||
       event.keyCode === 229 ||
@@ -202,12 +214,27 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       (sideChatOwnerFor(event.target) !== null) !== embedded
     )
       return;
-    const context = input.getShortcutContext(event.target);
-    if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return;
-    // The narrow right panel sheet closes on Escape and ignores defaultPrevented.
+    if (input.threadFindActive) {
+      const context = input.getShortcutContext(event.target);
+      if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return;
+      // The narrow right panel sheet closes on Escape and ignores defaultPrevented.
+      event.preventDefault();
+      event.stopPropagation();
+      input.closeThreadFind();
+      return;
+    }
+    if (
+      !pendingStops.current.delete(event) ||
+      document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
+    ) {
+      return;
+    }
+    const run = input.commands["thread.stop"];
+    const terminalFocusOwner = getTerminalFocusOwner();
+    if (!run || run({ event, terminalFocusOwner }) === false) return;
+    popupOwner = null;
     event.preventDefault();
     event.stopPropagation();
-    input.closeThreadFind();
   });
   const handleSideChatShortcut = useEffectEvent((event: KeyboardEvent, pane: HTMLElement) => {
     if (event.defaultPrevented || isCommandPaletteOpen()) return;
@@ -247,7 +274,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     }
     const onKeyDownCapture = (event: KeyboardEvent) =>
       pane ? handleSideChatShortcut(event, pane) : handleShortcut(event);
-    const onKeyDown = (event: KeyboardEvent) => dismissFind(event);
+    const onKeyDown = (event: KeyboardEvent) => handleEscape(event);
     window.addEventListener("keydown", onKeyDownCapture, true);
     target.addEventListener("keydown", onKeyDown);
     return () => {
