@@ -402,6 +402,29 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          {...searchableSetting("broadcast-mode")}
+          description={gt`Mask emails, IP addresses, API keys, tokens, QR codes, and window titles while screen sharing.`}
+          resetAction={
+            settings.broadcastMode !== DEFAULT_UNIFIED_SETTINGS.broadcastMode ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset mask sensitive details to default`}
+                onClick={() =>
+                  updateSettings({
+                    broadcastMode: DEFAULT_UNIFIED_SETTINGS.broadcastMode,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.broadcastMode}
+              onCheckedChange={(checked) => updateSettings({ broadcastMode: Boolean(checked) })}
+              aria-label={gt`Mask sensitive details`}
+            />
+          }
+        />
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,

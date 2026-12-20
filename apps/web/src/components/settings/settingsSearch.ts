@@ -271,6 +271,12 @@ const SETTINGS_SEARCH_ITEMS: ReadonlyArray<SettingsSearchItem> = [
     searchTerms: [msg("latex tex katex equations formulas markdown")],
   },
   {
+    id: "broadcast-mode",
+    title: msg("Mask sensitive details"),
+    to: "/settings/appearance",
+    searchTerms: [msg("broadcast screen share redact hide secrets api keys emails ips privacy")],
+  },
+  {
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",
