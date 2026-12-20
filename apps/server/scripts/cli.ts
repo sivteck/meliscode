@@ -130,6 +130,10 @@ const buildExeCmd = Command.make(
         (yield* HostProcess.Architecture) === "arm64";
       const spawnCommand = yield* resolveSpawnCommand("vp", ["pack"]);
       const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-asset-" });
+      // Neutral bootstrap dir avoids embedding local developer home paths into Node SEA blobs.
+      const bootstrapDir = "/tmp/meliscode-sea";
+      yield* fs.makeDirectory(bootstrapDir, { recursive: true });
+      yield* Effect.addFinalizer(() => fs.remove(bootstrapDir, { recursive: true, force: true }).pipe(Effect.ignore));
       const pack = (packMode: "bundle" | "bootstrap" | "1") =>
         runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
@@ -138,6 +142,7 @@ const buildExeCmd = Command.make(
               ...process.env,
               T3CODE_PACK_EXE: packMode,
               T3CODE_CLI_ASSET_DIR: cliAssetDir,
+              T3CODE_PACK_BOOTSTRAP_DIR: bootstrapDir,
               T3CODE_PACK_EXE_TARGET: target ?? "",
             },
             stdout: config.verbose ? "inherit" : "ignore",
@@ -150,7 +155,7 @@ const buildExeCmd = Command.make(
       yield* pack(linuxArm64 ? "bootstrap" : "1");
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
-      const bootstrapPath = path.join(serverDir, "dist-exe/bin.mjs");
+      const bootstrapPath = path.join(bootstrapDir, "bin.mjs");
       const cliModulePaths = Object.values(cliAssets(cliAssetDir));
       for (const bundlePath of [bootstrapPath, ...cliModulePaths]) {
         const specifiers = findEsmImportsOfExternalPackages(yield* fs.readFileString(bundlePath));

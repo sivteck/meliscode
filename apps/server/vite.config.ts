@@ -117,7 +117,11 @@ export default mergeConfig(
         : packExecutable
           ? ["src/binMain.ts"]
           : ["src/bin.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
+      outDir: packBootstrap
+        ? process.env.T3CODE_PACK_BOOTSTRAP_DIR?.trim() || "dist-exe"
+        : packExecutable
+          ? cliAssetDir
+          : "dist",
       sourcemap: !packExecutable,
       clean: true,
       // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.

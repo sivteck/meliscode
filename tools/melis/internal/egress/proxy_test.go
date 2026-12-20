@@ -17,7 +17,7 @@ func TestDomainMatchingAndForbiddenIPs(t *testing.T) {
 	if MatchDomain("pypi.org", []string{"*.pypi.org"}) {
 		t.Fatal("wildcard should not match bare apex")
 	}
-	for _, raw := range []string{"127.0.0.1", "10.0.0.1", "169.254.169.254", "192.168.1.146", "::1", "fc00::1"} {
+	for _, raw := range []string{"127.0.0.1", "10.0.0.1", "169.254.169.254", "192.168.1.1", "::1", "fc00::1"} {
 		if !IsForbiddenIP(net.ParseIP(raw)) {
 			t.Fatalf("expected IP %s to be forbidden", raw)
 		}
