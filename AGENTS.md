@@ -1,6 +1,6 @@
 # MelisCode
 
-MelisCode is a minimal GUI for coding agents, forked from [T3 Code](https://github.com/pingdotgg/t3code) (MIT). A Node WebSocket server wraps the Pi (native RPC) and Antigravity (ACP) providers and serves a web UI and a macOS desktop app. See [README.md](README.md) for what was kept and removed.
+MelisCode is a minimal GUI for coding agents, forked from [T3 Code](https://github.com/pingdotgg/t3code) (MIT). A Node WebSocket server wraps the embedded Melis (sandboxed Go harness), Pi (native RPC), and Antigravity (ACP) providers and serves a web UI and a macOS desktop app. See [README.md](README.md) for what was kept and removed.
 
 ## Principles
 
@@ -17,14 +17,15 @@ MelisCode is a minimal GUI for coding agents, forked from [T3 Code](https://gith
 ## Where code lives
 
 - `apps/server` - WebSocket server, event-sourced orchestration, providers, checkpointing.
-- `apps/web` - React/Vite UI. `apps/desktop` wraps it in Electron.
+- `apps/web` - React/Vite UI (`apps/web/src/components/melis` holds Melis provider & sandbox modals). `apps/desktop` wraps it in Electron.
 - `packages/contracts` - Effect/Schema wire contracts.
 - `packages/shared`, `packages/client-runtime` - shared runtime utilities and client state.
-- `packages/provider-*` - provider adapters (Pi, ACP, core).
+- `packages/provider-*` - provider adapters (Melis, Pi, ACP, core).
+- `tools/melis` - standalone static Go coding-agent harness & sandbox engine (`CGO_ENABLED=0`).
 
 ## Verifying
 
-- Before pushing, run typecheck for the packages you changed (`vp run --filter <pkg> typecheck`) and targeted tests (`vp test run <files>`). Do not run repo-wide checks unless asked.
+- Before pushing, run typecheck for the packages you changed (`vp run --filter <pkg> typecheck`) and targeted tests (`vp test run <files>`). For Go harness changes, run `cd tools/melis && go test -race ./...`. Do not run repo-wide checks unless asked.
 - Give user-visible frontend changes one pass in a real client before handing back.
 
 ## Style
