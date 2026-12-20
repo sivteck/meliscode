@@ -14,10 +14,12 @@ import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 
 const layerServerEnvironment = (baseDir: string) =>
   ServerEnvironment.layer.pipe(
+    Layer.provide(ServerSettings.layerTest()),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
   );
@@ -70,7 +72,7 @@ const makeServerConfig = Effect.fn(function* (baseDir: string) {
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmentLive", (it) => {
-  it.effect("publishes proven install ownership only for manually updated servers", () =>
+  it.effect("publishes proven install ownership for detected npm-global installs", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const platform = yield* HostProcess.Platform;
@@ -87,101 +89,32 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       yield* fs.symlink(entry, `${prefix}/bin/t3`);
       const config = yield* makeServerConfig(baseDir);
       yield* fs.makeDirectory(config.stateDir, { recursive: true });
-      for (const mode of ["web", "desktop"] as const) {
-        const descriptor = yield* Effect.gen(function* () {
-          const environment = yield* ServerEnvironment.ServerEnvironment;
-          return yield* environment.getDescriptor;
-        }).pipe(
-          Effect.provide(
-            ServerEnvironment.layer.pipe(
-              Layer.provide(layerEmptySecretStore),
-              Layer.provide(ServerConfig.layer({ ...config, mode })),
-            ),
-          ),
-          Effect.provideService(HostProcess.Arguments, ["node", entry]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-          Effect.provideService(HostProcess.Environment, {}),
-        );
-        expect(descriptor.capabilities.serverInstallation).toEqual(
-          mode === "web" && platform !== "win32" ? { kind: "npm-global", prefix } : undefined,
-        );
-        expect(descriptor.capabilities.serverSelfUpdate).toBe(
-          mode === "web" ? undefined : "desktop-managed",
-        );
-        expect(descriptor.capabilities).toMatchObject({
-          settledWorktreeCleanup: true,
-          storageCleanupRun: true,
-          projectWorktreeCleanup: true,
-          worktreesDirectory: true,
-          threadAutoSettlementScope: true,
-        });
-      }
-    }),
-  );
-  it.effect.each([
-    { desktopAppUpdate: false, advertised: undefined },
-    { desktopAppUpdate: true, advertised: true },
-  ])(
-    "advertises desktop app updates only when the desktop can install them ($desktopAppUpdate)",
-    ({ desktopAppUpdate, advertised }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const baseDir = yield* fs.makeTempDirectoryScoped();
-        const config = yield* makeServerConfig(baseDir);
-        yield* fs.makeDirectory(config.stateDir, { recursive: true });
-        const descriptor = yield* Effect.gen(function* () {
-          const environment = yield* ServerEnvironment.ServerEnvironment;
-          return yield* environment.getDescriptor;
-        }).pipe(
-          Effect.provide(
-            ServerEnvironment.layer.pipe(
-              Layer.provide(layerEmptySecretStore),
-              Layer.provide(
-                ServerConfig.layer({
-                  ...config,
-                  mode: "desktop",
-                  desktopTelemetryControlFd: 5,
-                  desktopAppUpdate,
-                }),
-              ),
-            ),
-          ),
-          Effect.provideService(HostProcess.Environment, {}),
-        );
-        const capabilities = descriptor.capabilities;
-        expect({
-          serverSelfUpdate: capabilities.serverSelfUpdate,
-          desktopAppUpdate: capabilities.desktopAppUpdate,
-          desktopAppChannelSwitch: capabilities.desktopAppChannelSwitch,
-          serverSelfUpdateProgress: capabilities.serverSelfUpdateProgress,
-        }).toEqual({
-          serverSelfUpdate: "desktop-managed",
-          desktopAppUpdate: advertised,
-          desktopAppChannelSwitch: advertised,
-          serverSelfUpdateProgress: advertised,
-        });
-      }),
-  );
-  it.effect.each([
-    { platform: "darwin", architecture: "arm64", supported: true },
-    { platform: "linux", architecture: "x64", libc: "musl", supported: false },
-    { platform: "win32", architecture: "arm64", supported: false },
-  ] as const)("advertises voice transcription on $platform-$architecture: $supported", (host) =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-server-environment-speech-test-",
-      });
       const descriptor = yield* Effect.gen(function* () {
-        const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
-        return yield* serverEnvironment.getDescriptor;
+        const environment = yield* ServerEnvironment.ServerEnvironment;
+        return yield* environment.getDescriptor;
       }).pipe(
-        Effect.provide(layerServerEnvironment(baseDir)),
-        Effect.provideService(HostProcess.Platform, host.platform),
-        Effect.provideService(HostProcess.Architecture, host.architecture),
-        Effect.provideService(HostProcess.LinuxLibc, "libc" in host ? host.libc : "gnu"),
+        Effect.provide(
+          ServerEnvironment.layer.pipe(
+            Layer.provide(ServerSettings.layerTest()),
+            Layer.provide(layerEmptySecretStore),
+            Layer.provide(ServerConfig.layer({ ...config, mode: "web" })),
+          ),
+        ),
+        Effect.provideService(HostProcess.Arguments, ["node", entry]),
+        Effect.provideService(HostProcess.IsExecutable, false),
+        Effect.provideService(HostProcess.Environment, {}),
       );
-      expect(descriptor.capabilities.voiceTranscription).toBe(host.supported);
+      expect(descriptor.capabilities.serverInstallation).toEqual(
+        platform !== "win32" ? { kind: "npm-global", prefix } : undefined,
+      );
+      expect(descriptor.capabilities.serverSelfUpdate).toBeUndefined();
+      expect(descriptor.capabilities).toMatchObject({
+        settledWorktreeCleanup: true,
+        storageCleanupRun: true,
+        projectWorktreeCleanup: true,
+        worktreesDirectory: true,
+        threadAutoSettlementScope: true,
+      });
     }),
   );
   it.effect.each([
@@ -276,16 +209,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       expect(second.capabilities.connectionProbe).toBe(true);
       expect(second.capabilities.attachmentUploads).toBe(true);
       expect(second.capabilities.fileAttachments).toEqual({ maxUploadBytes: 50 * 1024 * 1024 });
-      expect(second.capabilities.pullRequests).toBe(true);
       expect(second.capabilities.requiredWorktreeBootstrap).toBe(true);
       expect(second.capabilities.usagePriceOverrides).toBe(true);
       expect(second.capabilities.threadActiveReorder).toBe(true);
       expect(second.capabilities.threadTitleRegeneration).toBe(true);
-      expect(second.capabilities.threadPullRequests).toBe(true);
-      expect(second.capabilities.threadPullRequestLinking).toBe(true);
       expect(second.capabilities.serverResolvedCommandContext).toBe(true);
       expect(second.capabilities.projectProviderInstanceOverrides).toBe(true);
-      expect(second.capabilities.agentActivityPublishing).toBe(false);
+      expect(second.capabilities).toMatchObject({
+        pullRequests: false,
+        pullRequestChecks: false,
+        issues: false,
+        linkedThreadRefreshes: false,
+        issueLinkedThreads: false,
+        issueTrackerAccounts: false,
+        otlpEndpointCheck: false,
+        hostPressure: false,
+        threadPullRequests: false,
+        threadPullRequestWatch: false,
+        pullRequestStackActions: false,
+        threadPullRequestLinking: false,
+        localServerStop: false,
+        previewTunnelSetting: false,
+        projectCloneTracking: false,
+        triage: false,
+        oneTimeSchedules: false,
+        scheduledTaskThreadModes: false,
+        voiceTranscription: false,
+        cloudVoiceTranscription: false,
+        serverBrowser: false,
+        peerLinks: false,
+        agentFeedback: false,
+        agentActivityPublishing: false,
+      });
     }),
   );
 });
