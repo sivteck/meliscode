@@ -6,7 +6,7 @@
     <title>MelisCode — A Minimalistic Coding Agent GUI</title>
     <meta
       name="description"
-      content="Melis (மெலிஸ்) — Tamil for Lean. A focused, local-first fork of T3 Code for Pi and Antigravity over localhost, LAN, or WireGuard."
+      content="Melis (மெலிஸ்) — Tamil for Lean. A focused, local-first fork of T3 Code with the embedded Melis sandboxed Go harness, Pi, and Antigravity over localhost, LAN, or WireGuard."
     />
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="MelisCode — Lean Coding Agent GUI" />
     <meta
       property="og:description"
-      content="Minimalistic fork of T3 Code for Pi (native RPC) and Antigravity (ACP). LAN/WireGuard only, no telemetry, isolated ~/.meliscode."
+      content="Minimalistic fork of T3 Code with the embedded Melis sandboxed Go harness, Pi (native RPC), and Antigravity (ACP). LAN/WireGuard only, no telemetry, isolated ~/.meliscode."
     />
     <meta property="og:image" content="./logo.png" />
     <style>
@@ -420,8 +420,8 @@
           <p class="subtitle">
             An <strong>unofficial, independent</strong> fork built on the great foundation of
             <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, tailored for a smaller
-            local-first workflow:
-            <strong>Pi</strong> (native RPC) and <strong>Antigravity</strong> (ACP),
+            local-first workflow: our embedded <strong>Melis</strong> sandboxed Go harness,
+            <strong>Pi</strong> (native RPC), and <strong>Antigravity</strong> (ACP),
             Plan &amp; Code Council, Sidechat, local Git patches, and direct LAN / WireGuard access.
           </p>
 
@@ -433,10 +433,10 @@
             <button class="copy-btn" type="button" id="copy-btn">Copy</button>
           </div>
           <p class="hero-meta">
-            Standalone binaries for macOS arm64, Linux amd64, &amp; Alpine Linux arm64 (musl);
-            Alpine x86_64 uses system Node.js LTS (<code>apk add nodejs</code>) &middot; Run
-            <code>meliscode</code> on port <code>3772</code> or
-            <code>MELISCODE_HOST=0.0.0.0 meliscode</code> for LAN / WireGuard.
+            Standalone bundles (<code>meliscode</code> + static <code>melis</code> Go harness) for
+            macOS arm64, Linux amd64, &amp; Alpine Linux arm64 (musl); Alpine x86_64 uses system
+            Node.js LTS (<code>apk add nodejs</code>) &middot; Run <code>meliscode</code> on port
+            <code>3772</code> or <code>MELISCODE_HOST=0.0.0.0 meliscode</code> for LAN / WireGuard.
           </p>
 
           <div class="actions">
@@ -451,10 +451,19 @@
           <h2>Focused on a smaller, local-first workflow</h2>
           <div class="grid">
             <article class="card">
+              <h3>Embedded Melis Sandboxed Harness</h3>
+              <p>
+                Static Go coding-agent harness with Linux OverlayFS/bwrap/seccomp/cgroupv2 (Alpine
+                <code>apk</code> &amp; Debian <code>apt</code>), macOS Apple Container micro-VMs,
+                offline/allowlist egress controls, disposable runs, and Pi-style
+                <code>models.json</code> multi-provider configuration.
+              </p>
+            </article>
+            <article class="card">
               <h3>Pi &amp; Antigravity</h3>
               <p>
                 First-class Pi (native RPC) and Antigravity (ACP) support with sign-in, token
-                limits, and usage tracking in a focused two-provider setup.
+                limits, and usage tracking alongside Melis.
               </p>
             </article>
             <article class="card">
@@ -502,8 +511,8 @@
               <span>Smaller TypeScript / TSX codebase</span>
             </div>
             <div class="stat">
-              <strong>2</strong>
-              <span>Focused providers (Pi &amp; Antigravity)</span>
+              <strong>3</strong>
+              <span>Focused providers (Melis, Pi &amp; Antigravity)</span>
             </div>
             <div class="stat">
               <strong>None</strong>
@@ -531,7 +540,19 @@
                 <tr>
                   <td>Providers</td>
                   <td>Codex, Claude Code, Cursor, Grok, OpenCode, Kiro, ACP Registry, Pi, AGY</td>
-                  <td><strong>Pi</strong> (native RPC) and <strong>Antigravity</strong> (ACP)</td>
+                  <td>
+                    <strong>Melis</strong> (embedded sandboxed Go harness), <strong>Pi</strong>
+                    (native RPC), and <strong>Antigravity</strong> (ACP)
+                  </td>
+                </tr>
+                <tr>
+                  <td>Sandboxing</td>
+                  <td>Provider-managed</td>
+                  <td>
+                    Built-in <strong>Melis</strong> profiles (Linux bwrap/OverlayFS/seccomp &amp;
+                    macOS micro-VMs, Alpine <code>apk</code> / Debian <code>apt</code>, disposable
+                    runs)
+                  </td>
                 </tr>
                 <tr>
                   <td>Threads</td>
