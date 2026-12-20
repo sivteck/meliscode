@@ -1,4 +1,5 @@
 import type * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { msg } from "gt-react";
 import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
@@ -111,6 +112,29 @@ export function useProjects(): ReadonlyArray<EnvironmentProject> {
  */
 export function useServerConfigs() {
   return useAtomValue(environmentPresentations.serverConfigsAtom);
+}
+
+function sameEnvironmentIdSet(
+  previous: ReadonlySet<EnvironmentId>,
+  next: ReadonlySet<EnvironmentId>,
+): boolean {
+  if (previous.size !== next.size) return false;
+  const previousValues = previous.values();
+  for (const id of next) {
+    if (previousValues.next().value !== id) return false;
+  }
+  return true;
+}
+
+const serverConfigEnvironmentIdsAtom = Atom.make((get) => {
+  const next = new Set<EnvironmentId>(get(environmentPresentations.serverConfigsAtom).keys());
+  const previous = Option.getOrNull(get.self<ReadonlySet<EnvironmentId>>());
+  return previous !== null && sameEnvironmentIdSet(previous, next) ? previous : next;
+}).pipe(Atom.withLabel("web-server-config-environment-ids"));
+
+/** Enabled environments whose server config has loaded; skips unrelated config pushes. */
+export function useServerConfigEnvironmentIds(): ReadonlySet<EnvironmentId> {
+  return useAtomValue(serverConfigEnvironmentIdsAtom);
 }
 
 export function useThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
@@ -359,6 +383,10 @@ export function readThreadTurnItems(ref: ScopedThreadRef) {
     appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection
       .visibleTurnItems ?? []
   );
+}
+
+export function readThreadCheckpointSummaries(ref: ScopedThreadRef) {
+  return appAtomRegistry.get(environmentThreadDetails.checkpointSummariesAtom(ref));
 }
 
 export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | null {
