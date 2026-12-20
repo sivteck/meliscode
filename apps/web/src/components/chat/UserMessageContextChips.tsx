@@ -1,3 +1,4 @@
+import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
@@ -9,8 +10,9 @@ import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { COMPOSER_CONTEXT_KINDS } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { fileQuotePreview } from "@t3tools/client-runtime/user-message";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { use, type ReactNode } from "react";
+import { Suspense, use, type ReactNode } from "react";
 import { FileDiff } from "@pierre/diffs/react";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import {
@@ -24,7 +26,20 @@ import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import ChatMarkdown from "../ChatMarkdown";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadContextChip } from "../ThreadContextChip";
-import { ResponseReplyCard } from "./AssistantCitationChip";
+import { RenderErrorBoundary } from "../RenderErrorBoundary";
+import { fileToolResultGridClassName, fileToolResultLineNumberClassName } from "./FileToolResult";
+import { HighlightedTokens } from "./HighlightedTokens";
+import {
+  CitationCardTitle,
+  citationCardClassName,
+  ResponseReplyCard,
+} from "./AssistantCitationChip";
+import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { cn } from "~/lib/utils";
+import {
+  isFileQuoteReviewComment,
+  resolveReviewCommentSectionTitle,
+} from "@t3tools/shared/reviewCommentFormat";
 import { GitPullRequestIcon, MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide-react";
 import type { ComposerContextId, KnownComposerContextRecord } from "@t3tools/contracts";
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
@@ -65,6 +80,60 @@ import {
 import { TimelineRowCtx } from "./timelineRowContext";
 import { userMessageFileLabel } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+function FileQuoteCard(props: {
+  record: Extract<KnownComposerContextRecord, { kind: "review-comment" }>;
+  label: string;
+  title: string;
+  copyMarkdown: string;
+  children: ReactNode;
+}) {
+  const gt = useGT();
+  const theme = useRenderedAppearance();
+  const language = getFiletypeFromFileName(props.record.filePath);
+  const { lines, code } = fileQuotePreview(props.record);
+  const plain = lines.map((line) => <span key={line.number}>{line.text}</span>);
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={gt`${{ label: props.title }}. Show details`}
+        data-markdown-copy={props.copyMarkdown}
+        render={
+          <button type="button" className={cn(citationCardClassName, "w-full cursor-pointer")} />
+        }
+      >
+        <CitationCardTitle>{props.label}</CitationCardTitle>
+        <span
+          dir="ltr"
+          className={cn(fileToolResultGridClassName, "mt-0.5 text-left font-mono text-xs")}
+        >
+          <span
+            aria-hidden
+            className={cn(fileToolResultLineNumberClassName, "whitespace-pre opacity-80")}
+          >
+            {lines.map((line) => line.number).join("\n")}
+          </span>
+          <span className="min-w-0 opacity-90 saturate-65 *:block *:min-h-lh *:truncate *:whitespace-pre">
+            {code && language !== "text" ? (
+              <RenderErrorBoundary fallback={plain} resetKeys={[code, language, theme]}>
+                <Suspense fallback={plain}>
+                  <HighlightedTokens code={code} language={language} theme={theme} />
+                </Suspense>
+              </RenderErrorBoundary>
+            ) : (
+              plain
+            )}
+          </span>
+        </span>
+      </PopoverTrigger>
+      <PopoverPopup side="top" width="lg" padding="compact">
+        <PopoverTitle className="sr-only">{props.title}</PopoverTitle>
+        {props.children}
+      </PopoverPopup>
+    </Popover>
+  );
+}
 
 function UserMessageMentionChip(props: {
   record: Extract<KnownComposerContextRecord, { kind: "mention" }>;
@@ -479,10 +548,13 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           return <UnavailableUserMessageContextChip {...context} />;
         }
         const isPullRequest = isPullRequestSummaryContext(record);
+        const isFileQuote = !isPullRequest && isFileQuoteReviewComment(record);
         const label = reviewCommentContextLabel(record, context.m);
         const kindLabel = isPullRequest
           ? pullRequestContextKindLabel(record, context.m)
-          : context.m(msg("Review comment"));
+          : isFileQuote
+            ? context.m(msg("File excerpt"))
+            : context.m(msg("Review comment"));
         const pullRequestState = pullRequestContextDisplayState(record) ?? "unknown";
         if (isPullRequest && record.pullRequest !== undefined) {
           return (
@@ -493,37 +565,33 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
             />
           );
         }
+        const details = <UserMessageReviewCommentCard comment={{ ...record, id: record.contextId }} />;
+        const accessibleLabel = record.pullRequest
+          ? context.m(
+              msg`${{ kind: kindLabel }}, ${{ label }}, ${{ title: record.pullRequest.title }}`,
+            )
+          : context.m(msg`${{ kind: kindLabel }}, ${{ label }}`);
+        if (isFileQuote) {
+          return (
+            <FileQuoteCard
+              record={record}
+              label={label}
+              title={accessibleLabel}
+              copyMarkdown={context.copyMarkdown}
+            >
+              {details}
+            </FileQuoteCard>
+          );
+        }
         return (
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
-            accessibleLabel={
-              record.pullRequest
-                ? context.m(
-                    msg`${{ kind: kindLabel }}, ${{ label }}, ${{ title: record.pullRequest.title }}`,
-                  )
-                : context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)
-            }
+            accessibleLabel={accessibleLabel}
             kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
             icon={isPullRequest ? <GitPullRequestIcon /> : <MessageCircleIcon />}
             label={label}
           >
-            <UserMessageReviewCommentCard
-              comment={{
-                id: record.contextId,
-                sectionId: record.sectionId,
-                sectionTitle: record.sectionTitle,
-                filePath: record.filePath,
-                startIndex: record.startIndex,
-                endIndex: record.endIndex,
-                rangeLabel: record.rangeLabel,
-                text: record.text,
-                diff: record.diff,
-                ...(record.fenceLanguage !== undefined
-                  ? { fenceLanguage: record.fenceLanguage }
-                  : {}),
-                ...(record.pullRequest !== undefined ? { pullRequest: record.pullRequest } : {}),
-              }}
-            />
+            {details}
           </UserMessageContextPopover>
         );
       },
@@ -594,6 +662,7 @@ function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentConte
     undefined,
     m,
   );
+  const sectionTitle = resolveReviewCommentSectionTitle(comment);
 
   return (
     <div className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3">
@@ -602,7 +671,7 @@ function UserMessageReviewCommentCard({ comment }: { comment: ReviewCommentConte
           {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
         </div>
         <div className="text-2xs text-muted-foreground">
-          {reviewCommentSectionText(comment.sectionTitle, m)} ·{" "}
+          {reviewCommentSectionText(sectionTitle, m)} ·{" "}
           {reviewCommentRangeText(comment.rangeLabel, m)}
         </div>
       </div>
