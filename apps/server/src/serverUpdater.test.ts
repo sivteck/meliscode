@@ -183,4 +183,125 @@ describe("serverUpdater", () => {
       NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it("reports already up to date when an upstream T3 version is requested on the latest MelisCode release", async () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mc-updater-latest-"));
+    let downloaded = false;
+    let respawned = false;
+    const mock = await startMockServer((req, res) => {
+      if (req.url === "/releases/latest") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ tag_name: "v0.1.7" }));
+        return;
+      }
+      if (req.url?.startsWith("/download/")) {
+        downloaded = true;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    try {
+      const error = await Effect.runPromise(
+        performSelfUpdate({
+          targetVersion: "0.1.17",
+          currentVersion: "0.1.7",
+          meliscodeHome: tmpRoot,
+          platform: "darwin",
+          arch: "arm64",
+          isAlpine: false,
+          releasesApiBase: `${mock.url}/releases`,
+          releasesDownloadBase: `${mock.url}/download`,
+          scheduleRespawn: () => {
+            respawned = true;
+          },
+        }).pipe(Effect.flip),
+      );
+      expect(error.reason).toBe("MelisCode v0.1.7 is already up to date (latest release is v0.1.7).");
+      expect(downloaded).toBe(false);
+      expect(respawned).toBe(false);
+    } finally {
+      await mock.close();
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to the latest newer MelisCode release when an upstream T3 version does not exist", async () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mc-updater-fallback-"));
+    const homeDir = NodePath.join(tmpRoot, "home");
+    const stageDir = NodePath.join(tmpRoot, "stage", "meliscode-0.1.8-darwin-arm64");
+    NodeFS.mkdirSync(stageDir, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(stageDir, "meliscode"), "#!/bin/sh\necho v0.1.8\n", {
+      mode: 0o755,
+    });
+    const archivePath = NodePath.join(tmpRoot, "meliscode-0.1.8-darwin-arm64.tar.gz");
+    NodeChildProcess.execFileSync(
+      "tar",
+      ["-czf", archivePath, "-C", NodePath.join(tmpRoot, "stage"), "meliscode-0.1.8-darwin-arm64"],
+      { stdio: "pipe" },
+    );
+    const archiveBytes = NodeFS.readFileSync(archivePath);
+    const shaHex = NodeCrypto.createHash("sha256").update(archiveBytes).digest("hex");
+    const shaBytes = Buffer.from(`${shaHex}  meliscode-0.1.8-darwin-arm64.tar.gz\n`, "utf8");
+
+    const { publicKey, privateKey } = NodeCrypto.generateKeyPairSync("ml-dsa-65");
+    const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    const validSig = NodeCrypto.sign(
+      null,
+      Buffer.concat([PQC_DOMAIN_PREFIX, shaBytes]),
+      privateKey,
+    ).toString("base64");
+
+    const mock = await startMockServer((req, res) => {
+      if (req.url === "/releases/latest") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ tag_name: "v0.1.8" }));
+        return;
+      }
+      if (req.url === "/download/v0.1.8/meliscode-0.1.8-darwin-arm64.tar.gz") {
+        res.writeHead(200);
+        res.end(archiveBytes);
+        return;
+      }
+      if (req.url === "/download/v0.1.8/meliscode-0.1.8-darwin-arm64.tar.gz.sha256") {
+        res.writeHead(200);
+        res.end(shaBytes);
+        return;
+      }
+      if (req.url === "/download/v0.1.8/meliscode-0.1.8-darwin-arm64.tar.gz.sha256.mldsa65.sig") {
+        res.writeHead(200);
+        res.end(validSig);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    try {
+      let respawnTarget = "";
+      const result = await Effect.runPromise(
+        performSelfUpdate({
+          targetVersion: "0.1.17",
+          currentVersion: "0.1.7",
+          meliscodeHome: homeDir,
+          platform: "darwin",
+          arch: "arm64",
+          isAlpine: false,
+          releasesApiBase: `${mock.url}/releases`,
+          releasesDownloadBase: `${mock.url}/download`,
+          publicKeyPem,
+          requirePqcSignature: true,
+          scheduleRespawn: (nextExecPath) => {
+            respawnTarget = nextExecPath;
+          },
+        }),
+      );
+      expect(result).toEqual({ targetVersion: "0.1.8", method: "respawn" });
+      expect(respawnTarget).toBe(NodePath.join(homeDir, "runtime", "current", "meliscode"));
+      expect(NodeFS.existsSync(respawnTarget)).toBe(true);
+    } finally {
+      await mock.close();
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
 });

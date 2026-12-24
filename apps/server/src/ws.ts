@@ -135,6 +135,7 @@ import {
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
+import packageJson from "../package.json" with { type: "json" };
 import * as ServerConfig from "./config.ts";
 import * as ServerUpdater from "./serverUpdater.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -2835,6 +2836,7 @@ export const layerWsRpc = (
             const arch = yield* HostProcess.Architecture;
             return yield* ServerUpdater.performSelfUpdate({
               targetVersion: input.targetVersion,
+              currentVersion: packageJson.version,
               meliscodeHome: serverConfig.baseDir,
               platform,
               arch,
@@ -2850,6 +2852,7 @@ export const layerWsRpc = (
               const arch = yield* HostProcess.Architecture;
               return ServerUpdater.performSelfUpdateStream({
                 targetVersion: input.targetVersion,
+                currentVersion: packageJson.version,
                 meliscodeHome: serverConfig.baseDir,
                 platform,
                 arch,

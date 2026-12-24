@@ -13,6 +13,7 @@ import {
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
 } from "@t3tools/contracts";
+import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -130,50 +131,55 @@ export interface ReleaseLookupOptions {
   readonly bypassCache?: boolean;
 }
 
+async function fetchGitHubRelease(
+  spec: string,
+  options?: ReleaseLookupOptions,
+): Promise<ServerNpmRelease | null> {
+  const apiBase = (options?.apiBase ?? DEFAULT_RELEASES_API_BASE).replace(/\/+$/, "");
+  const cacheKey = `${apiBase}:${spec}`;
+  const now = Date.now();
+  if (!options?.bypassCache) {
+    const cached = releaseCache.get(cacheKey);
+    if (cached !== undefined && now - cached.at < RELEASE_CACHE_TTL_MS) {
+      return cached.value;
+    }
+  }
+
+  const url =
+    spec === "latest" || spec === "nightly"
+      ? `${apiBase}/latest`
+      : `${apiBase}/tags/v${spec.replace(/^v/, "")}`;
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "MelisCode-Updater",
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status === 404) {
+    releaseCache.set(cacheKey, { value: null, at: now });
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`GitHub Releases returned HTTP ${response.status}`);
+  }
+  const data = (await response.json()) as { tag_name?: unknown };
+  const rawTag = typeof data.tag_name === "string" ? data.tag_name.trim() : "";
+  const version = rawTag.replace(/^v/, "");
+  if (!SEMVER_PATTERN.test(version)) {
+    return null;
+  }
+  const result: ServerNpmRelease = { version };
+  releaseCache.set(cacheKey, { value: result, at: now });
+  return result;
+}
+
 export const checkLatestGitHubRelease = (
   spec: string,
   options?: ReleaseLookupOptions,
 ): Effect.Effect<ServerNpmRelease | null, ServerNpmReleaseError> =>
   Effect.tryPromise({
-    try: async () => {
-      const apiBase = (options?.apiBase ?? DEFAULT_RELEASES_API_BASE).replace(/\/+$/, "");
-      const cacheKey = `${apiBase}:${spec}`;
-      const now = Date.now();
-      if (!options?.bypassCache) {
-        const cached = releaseCache.get(cacheKey);
-        if (cached !== undefined && now - cached.at < RELEASE_CACHE_TTL_MS) {
-          return cached.value;
-        }
-      }
-
-      const url =
-        spec === "latest" || spec === "nightly"
-          ? `${apiBase}/latest`
-          : `${apiBase}/tags/v${spec.replace(/^v/, "")}`;
-      const response = await fetch(url, {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "MelisCode-Updater",
-        },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (response.status === 404) {
-        releaseCache.set(cacheKey, { value: null, at: now });
-        return null;
-      }
-      if (!response.ok) {
-        throw new Error(`GitHub Releases returned HTTP ${response.status}`);
-      }
-      const data = (await response.json()) as { tag_name?: unknown };
-      const rawTag = typeof data.tag_name === "string" ? data.tag_name.trim() : "";
-      const version = rawTag.replace(/^v/, "");
-      if (!SEMVER_PATTERN.test(version)) {
-        return null;
-      }
-      const result: ServerNpmRelease = { version };
-      releaseCache.set(cacheKey, { value: result, at: now });
-      return result;
-    },
+    try: () => fetchGitHubRelease(spec, options),
     catch: (cause) =>
       new ServerNpmReleaseError({
         reason: cause instanceof Error ? cause.message : String(cause),
@@ -182,10 +188,13 @@ export const checkLatestGitHubRelease = (
 
 export interface SelfUpdateOptions {
   readonly targetVersion: string;
+  readonly currentVersion?: string;
   readonly meliscodeHome: string;
   readonly platform: string;
   readonly arch: string;
   readonly isAlpine?: boolean;
+  readonly releasesApiBase?: string;
+  readonly releasesDownloadBase?: string;
   readonly downloadBase?: string;
   readonly publicKeyPem?: string;
   readonly requirePqcSignature?: boolean;
@@ -193,19 +202,63 @@ export interface SelfUpdateOptions {
   readonly scheduleRespawn?: (nextExecPath: string, mode: "native" | "js") => void;
 }
 
+async function resolveSelfUpdateTargetVersion(options: SelfUpdateOptions): Promise<string> {
+  const rawTarget = options.targetVersion.trim();
+  const cleanCurrent = options.currentVersion?.trim().replace(/^v/, "");
+  const isLatestAlias = rawTarget === "latest";
+  const cleanRequested = rawTarget.replace(/^v/, "");
+
+  if (!isLatestAlias && !SEMVER_PATTERN.test(cleanRequested)) {
+    throw new Error(`Invalid target version: ${options.targetVersion}`);
+  }
+
+  // Explicit single-version mirror override skips GitHub release lookup.
+  if (options.downloadBase !== undefined && !isLatestAlias) {
+    return cleanRequested;
+  }
+
+  const lookupOptions: ReleaseLookupOptions = {
+    ...(options.releasesApiBase === undefined ? {} : { apiBase: options.releasesApiBase }),
+    bypassCache: true,
+  };
+
+  if (!isLatestAlias) {
+    const exact = await fetchGitHubRelease(cleanRequested, lookupOptions);
+    if (exact !== null) {
+      if (cleanCurrent && compareSemverVersions(exact.version, cleanCurrent) === 0) {
+        throw new Error(`MelisCode v${cleanCurrent} is already up to date.`);
+      }
+      return exact.version;
+    }
+  }
+
+  // Official T3 clients send upstream T3 versions (e.g. 0.1.17) that do not exist in
+  // sivteck/meliscode; resolve against the latest MelisCode release instead of failing with 404.
+  const latest = await fetchGitHubRelease("latest", lookupOptions);
+  if (latest === null) {
+    throw new Error("No MelisCode release found on GitHub.");
+  }
+  if (cleanCurrent && compareSemverVersions(latest.version, cleanCurrent) <= 0) {
+    throw new Error(
+      `MelisCode v${cleanCurrent} is already up to date (latest release is v${latest.version}).`,
+    );
+  }
+  return latest.version;
+}
+
 export const performSelfUpdate = (
   options: SelfUpdateOptions,
 ): Effect.Effect<ServerSelfUpdateResult, ServerSelfUpdateError> =>
   Effect.tryPromise({
     try: async () => {
-      const cleanVersion = options.targetVersion.trim().replace(/^v/, "");
-      if (!SEMVER_PATTERN.test(cleanVersion)) {
-        throw new Error(`Invalid target version: ${options.targetVersion}`);
-      }
+      const cleanVersion = await resolveSelfUpdateTargetVersion(options);
       const isAlpine = options.isAlpine ?? NodeFS.existsSync("/etc/alpine-release");
       const asset = selectReleaseAsset(cleanVersion, options.platform, options.arch, isAlpine);
+      const releasesDownloadBase = (
+        options.releasesDownloadBase ?? DEFAULT_RELEASES_DOWNLOAD_BASE
+      ).replace(/\/+$/, "");
       const downloadBase = (
-        options.downloadBase ?? `${DEFAULT_RELEASES_DOWNLOAD_BASE}/v${cleanVersion}`
+        options.downloadBase ?? `${releasesDownloadBase}/v${cleanVersion}`
       ).replace(/\/+$/, "");
 
       options.onStage?.("downloading");
