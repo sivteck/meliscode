@@ -89,8 +89,16 @@ export function isPathWord(
  * token regexes already refuse to render as skills, plus the punctuation prose puts after
  * one (`$10k.`, `($5)`).
  */
+// News style writes millions, billions and trillions as `$40mn`, `£1.2bn` and `$3tn`.
+// The lookahead stops a long run of separators from being retried at every length.
+const AMOUNT = String.raw`\p{Nd}[\p{Nd},._٫٬]*(?![\p{Nd},._٫٬])(?:[kK]|[mMbBtT]n?|[eE]\p{Nd}+)?`;
+const CURRENCY_AMOUNT_QUERY = new RegExp(
+  String.raw`^[.٫]?${AMOUNT}(?:[-–]\p{Sc}?(?:${AMOUNT})?)?(?:\+[A-Za-z]*|%)?(?:\/(?:\p{Nd}+(?:[.٫]\p{Nd}+)?)?[A-Za-z]*)*[.,;:!?\p{Pe}*~"'«“‘‹’”»›…]*$`,
+  "u",
+);
+
 export function isCurrencyAmountQuery(query: string): boolean {
-  return /^\.?[0-9][0-9,._]*(?:[kKmMbBtT]|[eE][0-9]+)?[.,;:!?)]*$/.test(query);
+  return CURRENCY_AMOUNT_QUERY.test(query);
 }
 
 export function detectComposerPullRequestTrigger(token: string, cursor: number) {
