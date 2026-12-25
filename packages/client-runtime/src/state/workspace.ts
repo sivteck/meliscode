@@ -1,6 +1,6 @@
 import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg, part, plural, type M } from "gt-i18n";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import type { NetworkStatus } from "../connection/model.ts";
 import {
@@ -212,7 +212,7 @@ function workspaceConnectionStatusLabel(state: WorkspaceState, resolve: M): stri
 /** What a header shows in place of its title while the workspace connects, if anything. */
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WorkspaceConnectionStatusPresentation | null {
   if (!shouldShowWorkspaceConnectionStatus(state)) return null;
   return {
@@ -235,7 +235,7 @@ export interface HomeEmptyState {
 export function deriveHomeEmptyState(
   catalogState: WorkspaceState,
   projectCount: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): HomeEmptyState {
   const emptyState = deriveEmptyState(catalogState, projectCount, resolve);
   return {

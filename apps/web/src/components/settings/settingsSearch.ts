@@ -6,7 +6,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Schema from "effect/Schema";
-import { mFallback, msg, useMessages, type Msg } from "gt-react";
+import { mSource, msg, useMessages, type Msg } from "gt-react";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
@@ -839,7 +839,7 @@ function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
-  translate: (message: string | Msg) => string = mFallback,
+  translate: (message: string | Msg) => string = mSource,
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
@@ -847,7 +847,7 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(mFallback(item.title));
+      const title = normalizeSearchText(mSource(item.title));
       const displayedTitle = normalizeSearchText(translate(item.title));
       const navLabel = SETTINGS_NAV_LABELS[item.to];
       const displayedNavLabel = translate(navLabel);

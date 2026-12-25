@@ -7,7 +7,7 @@ import {
   peerLinkFailureKind,
 } from "@t3tools/contracts";
 import * as Result from "effect/Result";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { LinkableMachine } from "./linkRequest.ts";
@@ -65,7 +65,7 @@ export const linkBatchCandidates = (
                 : null,
   }));
 
-export const linkBatchBlockLabel = (blocked: LinkBatchBlock, resolve: M = mFallback): string => {
+export const linkBatchBlockLabel = (blocked: LinkBatchBlock, resolve: M = mSource): string => {
   switch (blocked) {
     case "links_unknown":
       return resolve(msg("Not known yet whether it is linked"));
@@ -141,7 +141,7 @@ export const linkBackOffer = (input: {
 export const linkBackBlockLabel = (
   blocked: LinkBackBlock,
   names: { readonly source: string; readonly target: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   switch (blocked) {
     case "target_links_off":
@@ -176,7 +176,7 @@ export type LinkBatchOutcome =
 
 export const linkBatchFailureLabel = (
   failure: LinkBatchFailure,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   switch (failure) {
     case "unreachable":

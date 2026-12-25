@@ -25,6 +25,12 @@ allowBuilds:
 
 minimumReleaseAge: 10080
 trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Published in 2023 before semver 7.7+ adopted npm provenance; transitive deps of electron-builder.
+  - semver@5.7.2
+  - semver@6.3.1
+  # Existing lockfile dep of @pierre/diffs; 2.0.0 was published without provenance after an earlier beta.
+  - "@pierre/theme@2.0.0"
 blockExoticSubdeps: true
 
 catalog:
@@ -68,8 +74,8 @@ catalog:
   tailwindcss: 4.3.3
   tldts: 7.4.2
   undici: 8.12.4
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
   ws: 8.22.0
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
@@ -98,7 +104,7 @@ overrides:
   mdast-util-to-hast: 13.2.1
   "@legendapp/list": 3.9.0
   "@pierre/diffs": 1.7.0-beta.4
-  "@vitest/browser": 5.1.1
+  "@vitest/browser": 5.1.2
   app-builder-lib: 26.16.1
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
@@ -180,14 +186,13 @@ patchedDependencies:
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
-  "@vitest/browser@5.1.1": patches/@vitest__browser@5.1.1.patch
+  "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
   # Hermes cannot parse the computed import for optional external codecs. Built-in ZIP codecs still work.
   "@zip.js/zip.js@2.25.0": patches/@zip.js__zip.js@2.25.0.patch
   # knip --cache: plugins reading one config file overwrote each other's cached result, so warm
   # runs reported setup files and their packages unused, and a cached config ignored edits to
-  # the files it imports. Config files are now loaded on every run. The cache also re-added each
-  # package import on every warm run and grew without bound.
-  knip@6.34.0: patches/knip@6.34.0.patch
+  # the files it imports. Config files are now loaded on every run.
+  knip@6.53.0: patches/knip@6.53.0.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
@@ -226,79 +231,51 @@ publicHoistPattern:
 
 minimumReleaseAgeExclude:
   - "@legendapp/list@3.9.0"
-  - "@effect/tsgo-darwin-arm64@0.67.1"
-  - "@effect/tsgo-darwin-x64@0.67.1"
-  - "@effect/tsgo-linux-arm64@0.67.1"
-  - "@effect/tsgo-linux-arm@0.67.1"
-  - "@effect/tsgo-linux-x64@0.67.1"
-  - "@effect/tsgo-win32-arm64@0.67.1"
-  - "@effect/tsgo-win32-x64@0.67.1"
-  - "@effect/tsgo@0.67.1"
-  - "@anthropic-ai/claude-agent-sdk@0.3.321"
+  - "@effect/tsgo-darwin-arm64@0.76.2"
+  - "@effect/tsgo-darwin-x64@0.76.2"
+  - "@effect/tsgo-linux-arm64@0.76.2"
+  - "@effect/tsgo-linux-arm@0.76.2"
+  - "@effect/tsgo-linux-x64@0.76.2"
+  - "@effect/tsgo-win32-arm64@0.76.2"
+  - "@effect/tsgo-win32-x64@0.76.2"
+  - "@effect/tsgo@0.76.2"
   - "@pierre/diffs@1.7.0-beta.4"
   - "@pierre/highlights@0.5.0"
-  - "@cursor/sdk-darwin-arm64@1.5.5"
-  - "@cursor/sdk-darwin-x64@1.5.5"
-  - "@cursor/sdk-linux-arm64@1.5.5"
-  - "@cursor/sdk-linux-x64@1.5.5"
-  - "@cursor/sdk-win32-x64@1.5.5"
-  - "@cursor/sdk@1.5.5"
   - "@effect/atom-react@4.2.0"
   - "@effect/graphql-generator@4.2.0"
   - "@effect/openapi-generator@4.2.0"
   - "@effect/platform-bun@4.2.0"
   - "@effect/platform-node-shared@4.2.0"
   - "@effect/platform-node@4.2.0"
-  - "@effect/sql-pg@4.2.0"
   - "@effect/sql-sqlite-do@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.0
-  - "@voidzero-dev/vite-plus-core@8.3.8001"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0"
-  - vite-plus@1.8.0
-  - "@clerk/backend@3.36.0"
-  - "@clerk/clerk-js@6.50.1"
-  - "@clerk/electron@0.1.25"
-  - "@clerk/expo-native-components@1.0.0"
-  - "@clerk/expo@4.18.1"
-  - "@clerk/react@6.20.1"
-  - "@clerk/shared@4.53.0"
-  - "@generaltranslation/api@0.7.0-samsara.4"
-  - "@generaltranslation/auth@0.1.0-samsara.3"
-  - "@generaltranslation/compiler@2.0.0-samsara.14"
-  - "@generaltranslation/format@1.0.0-samsara.13"
-  - "@generaltranslation/icu@1.0.0-samsara.11"
-  - "@generaltranslation/python-extractor@1.0.0-samsara.8"
-  - "@generaltranslation/react-core@12.0.0-samsara.15"
-  - "@generaltranslation/supported-locales@2.1.49-samsara.6"
-  - "@generaltranslation/svelte-extractor@1.0.0-samsara.15"
-  - "@generaltranslation/vue-extractor@1.0.0-samsara.7"
-  - generaltranslation@10.0.0-samsara.14
-  - gt-i18n@2.0.0-samsara.15
-  - gt-react-native@12.0.0-samsara.15
-  - gt-react@12.0.0-samsara.15
-  - gt@3.0.0-samsara.16
-  - nitro-hermes@0.3.0
-  - nitro-hermes-darwin-arm64@0.0.0-g26fbb82fad39d9d06901adb1d6d630dacc84c877.b3bb940fc2ef06cd7
-  - nitro-hermes-linux-x64@0.0.0-g26fbb82fad39d9d06901adb1d6d630dacc84c877.b3bb940fc2ef06cd7
-  - nitro-hermes-windows64@0.0.0-g26fbb82fad39d9d06901adb1d6d630dacc84c877.b3bb940fc2ef06cd7
-  - nitro-mmkv@0.3.0
-  - nitro-networking@0.3.0
-  - nitro-ui-bundler@0.3.0
-  - nitro-ui-cli@0.3.0
-  - nitro-ui-core@0.3.0
-  - nitro-ui-dev@0.3.0
-  - nitro-ui-glass@0.3.0
-  - nitro-ui-harness@0.3.0
-  - nitro-ui-layout@0.3.0
-  - nitro-ui-layout-starlight@0.3.0
-  - nitro-ui-navigation@0.3.0
-  - nitro-ui-renderer@0.3.0
-  - nitro-ui-runtime@0.3.0
+  - "@voidzero-dev/vite-plus-core@8.4.0"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
+  - vite-plus@1.9.0
+  - "@generaltranslation/api@12.0.0"
+  - "@generaltranslation/auth@12.0.0"
+  - "@generaltranslation/compiler@12.0.0"
+  - "@generaltranslation/format@12.0.0"
+  - "@generaltranslation/icu@12.0.0"
+  - "@generaltranslation/python-extractor@12.0.0"
+  - "@generaltranslation/react-core@12.0.0"
+  - "@generaltranslation/supported-locales@12.0.0"
+  - "@generaltranslation/svelte-extractor@12.0.0"
+  - "@generaltranslation/vue-extractor@12.0.0"
+  - "@generaltranslation/web@12.0.0"
+  - generaltranslation@12.0.0
+  - gt-i18n@12.0.0
+  - gt-react-native@12.0.0
+  - gt-react@12.0.0
+  - gt-remark@12.0.0
+  - gt@12.0.0
+  - knip@6.53.0
+  - electron@44.13.3

@@ -2,7 +2,7 @@
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 import {
   resolveThreadConnectionStatus,
@@ -69,7 +69,7 @@ export type ThreadListMenuGroup<A> =
 export function relativeTime(
   input: string,
   nowMs: number = Date.now(),
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const underAMinute = () =>
     resolve(msg({ context: "compact elapsed time, under one minute" })`<1m`);
@@ -144,7 +144,7 @@ export function resolveThreadListV2SnoozePresets(
     readonly now: string;
     readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<SnoozePreset> {
   return input.secondary === "snooze"
     ? resolveSnoozePresets(new Date(input.now), presetOptions(input.presets), resolve)
@@ -171,7 +171,7 @@ export function resolveThreadListV2SnoozeMenuSelection(input: {
     id: input.event.slice("snooze:".length),
     now: input.now,
     ...presetOptions(input.presets),
-    resolve: input.resolve ?? mFallback,
+    resolve: input.resolve ?? mSource,
   });
   return preset ? { _tag: "selected", preset } : { _tag: "expired" };
 }
@@ -210,7 +210,7 @@ export function layoutThreadListV2RowMenuActions<A extends ThreadListMenuAction>
     readonly pin: readonly A[];
     readonly secondary: readonly A[];
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ThreadListMenuGroup<A>[] {
   if (!input.nested) {
     return [...input.direct, ...input.reorder, ...input.pin, ...input.secondary];
@@ -616,7 +616,7 @@ export function buildThreadListV2ListItems<P extends ThreadListPendingTask>(inpu
   readonly shelfPreferencesLoading?: boolean;
   readonly resolve?: M;
 }): ThreadListV2ListItem<P>[] {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const threadItems = input.items.map((item): ThreadListV2ListItem<P> => {
     const snoozeWakeLabelText =

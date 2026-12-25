@@ -19,7 +19,7 @@ import {
   RelayConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ConnectionRouteKind =
@@ -255,7 +255,7 @@ function connectionRouteLabel(route: ConnectionRoute): string {
 }
 
 /** @public */
-export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mFallback): string {
+export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
   switch (connectionRouteKind(route)) {
     case "loopback":
       return resolve(msg("This device"));
