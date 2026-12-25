@@ -167,6 +167,62 @@ async function startsWithUtf8Bom(filePath: string): Promise<boolean> {
 }
 
 /** @public */
+async function readStart(handle: NodeFSP.FileHandle, length: number): Promise<Buffer> {
+  const buffer = Buffer.alloc(length);
+  let offset = 0;
+  while (offset < length) {
+    const { bytesRead } = await handle.read(buffer, offset, length - offset, offset);
+    if (bytesRead <= 0) break;
+    offset += bytesRead;
+  }
+  return buffer.subarray(0, offset);
+}
+
+async function restoreStart(
+  handle: NodeFSP.FileHandle,
+  size: number,
+  start: Buffer,
+): Promise<void> {
+  // First, so that the space the failed write took is free again.
+  await handle.truncate(size);
+  let offset = 0;
+  while (offset < start.length) {
+    offset += (await handle.write(start, offset, start.length - offset, offset)).bytesWritten;
+  }
+}
+
+// Writes in place: a full disk still takes a save that does not grow the file, and hard links and
+// permissions stay.
+async function replaceContents(filePath: string, contents: string): Promise<void> {
+  const handle = await NodeFSP.open(
+    filePath,
+    // No O_TRUNC: a write that fails partway has to leave the old text.
+    // A symlink swapped in after the check is not followed. Windows lacks O_NOFOLLOW.
+    NodeFS.constants.O_RDWR | NodeFS.constants.O_CREAT | (NodeFS.constants.O_NOFOLLOW ?? 0),
+  );
+  try {
+    const { size } = await handle.stat();
+    const length = Buffer.byteLength(contents);
+    const overwritten = await readStart(handle, Math.min(size, length));
+    try {
+      await NodeFSP.writeFile(handle, contents);
+      if (size > length) await handle.truncate(length);
+    } catch (error) {
+      // A copy-on-write file system can need free space for this too.
+      await restoreStart(handle, size, overwritten).catch((restoreError) => {
+        throw new AggregateError(
+          [error, restoreError],
+          "The write failed and the old text could not be put back, so the file may hold part of the new text.",
+          { cause: error },
+        );
+      });
+      throw error;
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
 export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -633,15 +689,7 @@ export const make = Effect.gen(function* () {
       ),
     );
     yield* Effect.tryPromise({
-      // A symlink swapped in after the check is not followed. Windows lacks O_NOFOLLOW.
-      try: () =>
-        NodeFSP.writeFile(realTargetPath, contents, {
-          flag:
-            NodeFS.constants.O_WRONLY |
-            NodeFS.constants.O_CREAT |
-            NodeFS.constants.O_TRUNC |
-            (NodeFS.constants.O_NOFOLLOW ?? 0),
-        }),
+      try: () => replaceContents(realTargetPath, contents),
       catch: (cause) =>
         new WorkspaceFileSystemOperationError({
           workspaceRoot: input.cwd,
