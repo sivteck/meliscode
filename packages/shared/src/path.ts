@@ -115,6 +115,11 @@ export function foldLatinDiacritics(text: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+/** `foldLatinDiacritics` lowercased for matching: a query ending in Σ lowercases to final ς, names keep σ. */
+export function foldSearchText(text: string): string {
+  return foldLatinDiacritics(text).toLowerCase().replace(/ς/g, "σ");
+}
+
 export function newProjectFolderName(name: string): string {
   const slug = foldLatinDiacritics(name)
     .toLowerCase()

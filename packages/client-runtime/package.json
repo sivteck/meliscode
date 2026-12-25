@@ -63,6 +63,10 @@
       "types": "./src/composerModelMentions.ts",
       "default": "./src/composerModelMentions.ts"
     },
+    "./composer-editor/trigger-continuation": {
+      "types": "./src/composerEditor/triggerContinuation.ts",
+      "default": "./src/composerEditor/triggerContinuation.ts"
+    },
     "./contract-labels": {
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"

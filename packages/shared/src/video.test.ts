@@ -13,4 +13,9 @@ describe("videoMimeType", () => {
     expect(videoMimeType({ name: "clamp.ts", mimeType: "video/mp2t" })).toBeNull();
     expect(videoMimeType({ name: "clamp.ts", mimeType: "video/vnd.dlna.mpeg-tts" })).toBeNull();
   });
+
+  it("keeps go.mod out of video when Windows labels it as MPEG video", () => {
+    expect(videoMimeType({ name: "go.mod", mimeType: "video/mpeg" })).toBeNull();
+    expect(videoMimeType({ name: "go.mod", mimeType: "audio/x-mod" })).toBeNull();
+  });
 });

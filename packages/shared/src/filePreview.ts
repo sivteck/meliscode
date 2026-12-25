@@ -11,7 +11,7 @@ export {
 } from "./mediaPreview.ts";
 import { GENERIC_MIME_TYPES } from "./image.ts";
 import { parseUrl } from "./url.ts";
-import { videoMimeType } from "./video.ts";
+import { isGoModuleFile, videoMimeType } from "./video.ts";
 
 const EPUB_PREVIEW_PATH = "/epub-preview.html";
 
@@ -85,6 +85,7 @@ export function filePreviewKind(
   )
     return "font";
   if (mime.startsWith("image/")) return "image";
+  if (isGoModuleFile(name, mime)) return "text";
   if (mime.startsWith("video/") && !generic) return "video";
   if (mime.startsWith("audio/")) return "audio";
   if (generic) {

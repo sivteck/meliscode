@@ -127,6 +127,8 @@ describe("attachment preview classification", () => {
     ["diagram.mmd", "", "mermaid"],
     ["deploy.sh", "application/x-shellscript", "text"],
     ["App.tsx", "application/x-tiled-tsx", "text"],
+    ["go.mod", "audio/x-mod", "text"],
+    ["go.mod", "video/mpeg", "text"],
     ["image.bmp", "application/octet-stream", "image"],
     ["recording.mp3", "", "audio"],
     ["archive.zip", "application/zip", "archive"],

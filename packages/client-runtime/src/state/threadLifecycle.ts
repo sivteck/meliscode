@@ -22,6 +22,32 @@ interface PendingThreadUpdate {
   sequence?: number;
 }
 
+const appliedRows = new WeakMap<
+  object,
+  {
+    readonly source: OrchestrationV2ThreadShell;
+    readonly row: OrchestrationV2ThreadShell;
+    readonly accepted: boolean | undefined;
+  }
+>();
+
+/**
+ * `apply(source)`, or the row it gave last time for the same `update`, `source`, and acceptance
+ * state, so a change to one thread leaves the rows of the others waiting as they are.
+ */
+export function applyThreadShellUpdateOnce(
+  update: object,
+  source: OrchestrationV2ThreadShell,
+  apply: (source: OrchestrationV2ThreadShell) => OrchestrationV2ThreadShell,
+  accepted?: boolean,
+): OrchestrationV2ThreadShell {
+  const held = appliedRows.get(update);
+  if (held?.source === source && held.accepted === accepted) return held.row;
+  const row = apply(source);
+  appliedRows.set(update, { source, row, accepted });
+  return row;
+}
+
 export function createOptimisticThreadLifecycle(
   sourceSnapshotAtom: (
     environmentId: EnvironmentId,
@@ -50,7 +76,13 @@ export function createOptimisticThreadLifecycle(
         ...snapshot,
         threads: snapshot.threads.map((thread) =>
           (byThread.get(thread.id) ?? []).reduce(
-            (current, update) => update.apply(current),
+            (current, update) =>
+              applyThreadShellUpdateOnce(
+                update,
+                current,
+                update.apply,
+                update.sequence !== undefined,
+              ),
             thread,
           ),
         ),

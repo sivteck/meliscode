@@ -6,6 +6,8 @@ export type ComposerSlashCommand = "model" | "plan" | "default";
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
   query: string;
+  /** What to search for while no result shows that `query`, typed on across a space, is still a name. */
+  searchQuery?: string;
   rangeStart: number;
   rangeEnd: number;
 }
@@ -101,6 +103,11 @@ export function isCurrencyAmountQuery(query: string): boolean {
   return CURRENCY_AMOUNT_QUERY.test(query);
 }
 
+/** `@table.tsx:266-271` and `@terminal-1:12` already name lines, so there is no file left to search for. */
+export function isLineReferenceQuery(query: string): boolean {
+  return /[^:]:\d+(?:-\d+)?[^\w/\\]*$/u.test(query);
+}
+
 export function detectComposerPullRequestTrigger(token: string, cursor: number) {
   if (/^[@\p{Sc}]/u.test(token)) return null;
   const match = /(?:^|\p{Ps})#([\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*)?$/u.exec(token);
@@ -149,14 +156,27 @@ export function detectComposerTrigger(
       rangeEnd: cursor,
     };
   }
-  if (!token.startsWith("@")) {
+  const pathStart = token.startsWith("@") ? 0 : token.startsWith("(@") ? 1 : -1;
+  if (pathStart === -1) {
+    return null;
+  }
+  const query = token.slice(pathStart + 1);
+  if (isLineReferenceQuery(query)) {
+    return null;
+  }
+  // The `)` that closes `(@src/a.ts)` ends the mention; `(@app/(home)/a.ts` keeps its own pair.
+  if (
+    pathStart > 0 &&
+    token[pathStart - 1] === "(" &&
+    query.split(")").length > query.split("(").length
+  ) {
     return null;
   }
 
   return {
     kind: "path",
-    query: token.slice(1),
-    rangeStart: tokenStart,
+    query,
+    rangeStart: tokenStart + pathStart,
     rangeEnd: cursor,
   };
 }

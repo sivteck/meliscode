@@ -1,5 +1,13 @@
-import { isMsg, mSource, type M, type Msg } from "gt-i18n";
+import { getDefaultLocale, initializeGT, isMsg, mSource, type M, type Msg } from "gt-i18n";
 import * as Schema from "effect/Schema";
+
+function ensureSourceLocaleInitialized(): void {
+  try {
+    getDefaultLocale();
+  } catch {
+    void initializeGT({ defaultLocale: "en", locales: ["en"] });
+  }
+}
 
 /** What `msg()` returns: plain text, or an object that carries the text's values or context. */
 export type Marked = string | Msg;
@@ -19,6 +27,7 @@ export function markedTextEnglish(text: MarkedText): string {
 }
 
 export function resolveMarkedText(text: MarkedText, resolve: M = mSource): string {
+  if (resolve === mSource) ensureSourceLocaleInitialized();
   return text.map((sentence) => resolve(sentence)).join(" ");
 }
 

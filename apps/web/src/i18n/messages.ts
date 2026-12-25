@@ -1,3 +1,4 @@
+import "./initializeI18n";
 import { getMessages, mSource, type M, type Msg } from "gt-react";
 
 import { DEFAULT_LOCALE } from "./locales";
