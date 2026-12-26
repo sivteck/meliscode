@@ -72,7 +72,7 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
@@ -1627,7 +1627,7 @@ function deriveThreadFeedRunFolds(
               lastEntryEnd,
             ) ?? lastEntryEnd,
           );
-    const duration = elapsedMs === null ? null : formatDuration(elapsedMs, resolve);
+    const duration = elapsedMs === null ? null : formatWholeSecondsDuration(elapsedMs, resolve);
     const interrupted =
       stopped ||
       (latestRunMatches &&
@@ -1660,7 +1660,9 @@ function deriveThreadFeedRunFolds(
           entries,
           label:
             segmentMs !== null
-              ? resolve(msg`Continued for ${{ duration: formatDuration(segmentMs, resolve) }}`)
+              ? resolve(
+                  msg`Continued for ${{ duration: formatWholeSecondsDuration(segmentMs, resolve) }}`,
+                )
               : resolve(msg("Continued")),
         };
       }),

@@ -607,3 +607,29 @@ it("/side sends the draft's attachments and context, and keeps them when it does
     ]),
   );
 });
+
+// regression: #65493
+it("opening the sidebar sheet with its shortcut closes the composer model picker", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  const thread = threadWithHistory("thread-65493", 1);
+  using _environment = installFakeEnvironment([thread]);
+  await page.viewport(700, 800);
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const trigger = document.querySelector<HTMLElement>("[data-chat-provider-model-picker]");
+  if (!trigger) throw new Error("composer model picker trigger missing");
+  await userEvent.click(trigger);
+  const search = page.getByPlaceholder("Search models...");
+  await expect.element(search).toBeVisible();
+
+  await userEvent.keyboard("{ControlOrMeta>}b{/ControlOrMeta}");
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-mobile="true"][data-open]')).not.toBeNull(),
+  );
+  await expect.element(search).not.toBeInTheDocument();
+});

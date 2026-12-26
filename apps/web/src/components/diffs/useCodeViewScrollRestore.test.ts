@@ -11,6 +11,8 @@ function viewer(scrollHeight: number, height = 500) {
     getScrollHeight: () => instance.scrollHeight,
     getRenderedItems: () => [{ id: "notes.txt" }],
     getTopForItem: (id: string) => (id === "notes.txt" ? 120 : undefined),
+    getContainerElement: () => undefined,
+    getScrollTop: () => 0,
   };
   // Where Pierre lands each request: an item target at its top less the offset, clamped.
   const scrolls: number[] = [];

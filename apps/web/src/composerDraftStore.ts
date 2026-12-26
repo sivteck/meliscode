@@ -220,6 +220,9 @@ const composerDebouncedStorage = createDeferredStorage<StorageValue<ComposerPers
           composerDraftImages.write(name, text, composerDraftPendingWrite.images);
           composerDraftLastWrite = composerDraftPendingWrite;
         }
+        if (typeof window !== "undefined") {
+          void window.desktopBridge?.flushLocalStorage?.().catch(() => undefined);
+        }
       } catch {
         // Storage quota or availability errors keep the previous saved state intact.
       }

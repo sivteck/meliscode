@@ -22,6 +22,7 @@ import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
@@ -901,6 +902,7 @@ describe("EnvironmentSupervisor", () => {
   const makeSilentSocketHarness = (options?: {
     readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
     readonly checkHost?: (check: number) => ConnectionDriver.RouteCheck;
+    readonly checkHostDelay?: Duration.Input;
     readonly awaitingReply?: (attempt: number) => boolean;
     readonly replacement?: "fails";
   }) =>
@@ -917,7 +919,13 @@ describe("EnvironmentSupervisor", () => {
         awaitingReply: (attempt) =>
           Effect.succeed(options?.awaitingReply?.(attempt) ?? attempt === 1),
         checkHost: (prepared) =>
-          Ref.updateAndGet(hostChecks, (checks) => [...checks, prepared.target._tag]).pipe(
+          (options?.checkHostDelay === undefined
+            ? Effect.void
+            : Effect.sleep(options.checkHostDelay)
+          ).pipe(
+            Effect.andThen(
+              Ref.updateAndGet(hostChecks, (checks) => [...checks, prepared.target._tag]),
+            ),
             Effect.map((checks) => options?.checkHost?.(checks.length) ?? "answered"),
           ),
       });
@@ -1011,9 +1019,36 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
-  it.effect("replaces a remote socket only after 2.5 seconds of silence", () =>
+  it.effect("replaces a remote socket after 1 second when the host answers quickly", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness({ replacement: "fails" });
+      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* harness.wake("application-active-probe");
+      yield* TestClock.adjust("999 millis");
+      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+
+      yield* TestClock.adjust("1 millis");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* Ref.get(harness.hostChecks)).toEqual([
+        "RelayConnectionTarget",
+        "RelayConnectionTarget",
+      ]);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("replaces a remote socket after 2.5 seconds when the host answers slowly", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeSilentSocketHarness({
+        replacement: "fails",
+        checkHostDelay: "300 millis",
+      });
       const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
         initiallyDesired: true,
       }).pipe(Effect.provide(harness.dependencies));

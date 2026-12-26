@@ -52,6 +52,9 @@ const GENERATED_FILES = new Set([
 const GENERATED_NAME =
   /(^zz_generated\.|\.generated\.|\.gen\.|\.(g|freezed)\.dart$|\.designer\.cs$|\.g(\.i)?\.cs$|\.pb\.(gw\.)?go$|\.sql\.go$|_templ\.go$|\.twirp\.go$|\.(pb|grpc)\.swift$|\.pb(grpc|enum|json|server)?\.dart$|_pb2(_grpc)?\.pyi?$|_pb\.(js|ts|d\.ts)$|\.pb\.(cc|h)$|\.min\.(js|css)$|\.([cm]?js|jsx|d\.[cm]?ts|css)\.map$)/i;
 const GENERATED_DIRS = new Set(["__generated__", "_generated", "generated"]);
+// The schema state Entity Framework and Drizzle Kit write beside each migration.
+const MIGRATION_SNAPSHOT_PATH =
+  /ContextModelSnapshot\.cs$|(^|\/)meta\/(?:\d{4,}_snapshot|_journal)\.json$|(^|\/)\d{14}_[^/]+\/snapshot\.json$/;
 
 const MOCK_NAME = /(\.snap$|\.(mocks?|fixtures?|stubs?|fakes?)\.[^.]+$)/i;
 // Case-sensitive after the prefix: `MockClock.ts` is a mock, `Mockup.ts` is not.
@@ -84,6 +87,8 @@ const TEST_DIRS = new Set([
   "test",
   "tests",
 ]);
+// Xcode names a test target's folder after its app, such as `ShopTests/` or `ShopUITests/`.
+const XCODE_TEST_PATH = /[^/]Tests\/.*\.(?:swift|mm?|h|plist)$/;
 
 const DOCS_NAME =
   /^(?:readme|changelog|contributing|authors|contributors|license|licence|copying|notice)$|\.(md|mdx|markdown|rst|adoc|txt)$/i;
@@ -111,7 +116,15 @@ export function classifyChangedFile(path: string): ChangedFileKind {
   if (GENERATED_FILES.has(name.toLowerCase()) || GENERATED_NAME.test(name) || inDir(GENERATED_DIRS))
     return "generated";
   if (MOCK_NAME.test(name) || MOCK_PREFIX.test(name) || inDir(MOCK_DIRS)) return "mocks";
-  if (TEST_NAME.test(name) || CLASS_TEST_NAME.test(name) || inDir(TEST_DIRS)) return "tests";
+  if (
+    TEST_NAME.test(name) ||
+    CLASS_TEST_NAME.test(name) ||
+    inDir(TEST_DIRS) ||
+    XCODE_TEST_PATH.test(path)
+  )
+    return "tests";
+  // After mocks and tests, so a snapshot in a fixture folder stays test support.
+  if (MIGRATION_SNAPSHOT_PATH.test(path)) return "generated";
   if (DOCS_NAME.test(name) && !NOT_DOCS_NAME.test(name) && !REQUIREMENTS_PATH.test(path))
     return "docs";
   return "code";
