@@ -6,7 +6,7 @@
     <title>MelisCode — A Lean, Local-First GUI for Coding Agents</title>
     <meta
       name="description"
-      content="Melis (மெலிஸ்) — Tamil for Lean. A focused, local-first fork of T3 Code with the embedded Melis sandboxed Go harness, Pi (native RPC), and Antigravity (ACP) over localhost, LAN, or WireGuard."
+      content="Melis (மெலிஸ்) — Tamil for Lean. An unofficial, independent fork of T3 Code supporting Pi (native RPC), Antigravity (ACP), and a minimal FreeHand-inspired sandboxed harness called melis."
     />
     <meta name="theme-color" content="#07090f" />
     <link rel="icon" href="./favicon.ico" sizes="any" />
@@ -15,7 +15,7 @@
     <meta property="og:title" content="MelisCode — Lean, Local-First Coding Agent GUI" />
     <meta
       property="og:description"
-      content="Minimalistic fork of T3 Code with the embedded Melis sandboxed Go harness, Pi (native RPC), and Antigravity (ACP). LAN/WireGuard only, no telemetry, isolated ~/.meliscode."
+      content="Unofficial, independent fork of T3 Code supporting Pi (native RPC), Antigravity (ACP), and a minimal FreeHand-inspired sandboxed harness called melis. LAN/WireGuard only, no telemetry, isolated ~/.meliscode."
     />
     <meta property="og:image" content="./logo.png" />
     <style>
@@ -476,199 +476,6 @@
         background: linear-gradient(135deg, rgba(45, 212, 191, 0.3), rgba(245, 222, 138, 0.2));
       }
 
-      /* Interactive App Workspace Showcase */
-      .showcase-section {
-        padding: 24px 0 48px;
-      }
-
-      .showcase-controls {
-        display: flex;
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 18px;
-      }
-
-      .showcase-tab {
-        appearance: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 15px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: rgba(16, 21, 34, 0.7);
-        color: var(--muted);
-        font-family: var(--sans);
-        font-size: 13px;
-        font-weight: 550;
-        cursor: pointer;
-        transition: all 0.16s ease;
-      }
-
-      .showcase-tab:hover {
-        color: var(--text);
-        border-color: rgba(148, 175, 214, 0.3);
-      }
-
-      .showcase-tab[aria-selected="true"] {
-        color: var(--text);
-        background: rgba(94, 234, 212, 0.12);
-        border-color: var(--border-strong);
-        box-shadow: 0 0 24px -8px rgba(94, 234, 212, 0.5);
-      }
-
-      .app-window {
-        border-radius: var(--radius-lg);
-        border: 1px solid rgba(148, 175, 214, 0.18);
-        background: linear-gradient(180deg, #0e1320 0%, #090d16 100%);
-        box-shadow:
-          0 0 0 1px rgba(94, 234, 212, 0.08),
-          0 32px 80px -24px rgba(0, 0, 0, 0.85);
-        overflow: hidden;
-      }
-
-      .window-chrome {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 11px 16px;
-        background: rgba(255, 255, 255, 0.025);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .traffic-lights {
-        display: flex;
-        gap: 7px;
-      }
-
-      .traffic-lights span {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: rgba(148, 175, 214, 0.22);
-      }
-
-      .window-url {
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--muted);
-        background: rgba(0, 0, 0, 0.28);
-        border: 1px solid var(--border-subtle);
-        padding: 3px 12px;
-        border-radius: 7px;
-      }
-
-      .window-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11.5px;
-        color: var(--emerald);
-      }
-
-      .window-status::before {
-        content: "";
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--emerald);
-      }
-
-      .window-body {
-        display: grid;
-        grid-template-columns: 230px 1fr;
-        min-height: 350px;
-      }
-
-      .mock-sidebar {
-        min-width: 0;
-        padding: 16px 12px;
-        border-right: 1px solid var(--border-subtle);
-        background: rgba(7, 10, 17, 0.55);
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      .mock-group-label {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--muted);
-        padding: 0 8px;
-      }
-
-      .mock-thread {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 8px 10px;
-        border-radius: 9px;
-        font-size: 12.5px;
-        color: var(--muted);
-        border: 1px solid transparent;
-      }
-
-      .mock-thread.active {
-        color: var(--text);
-        background: rgba(94, 234, 212, 0.08);
-        border-color: rgba(94, 234, 212, 0.2);
-      }
-
-      .mock-thread-meta {
-        font-family: var(--mono);
-        font-size: 10.5px;
-        color: var(--teal);
-        opacity: 0.9;
-      }
-
-      .mock-main {
-        min-width: 0;
-        padding: 20px 24px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .mock-panel {
-        display: none;
-        min-width: 0;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      .mock-panel.active {
-        display: flex;
-      }
-
-      .mock-topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 10px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .mock-title {
-        font-size: 14.5px;
-        font-weight: 620;
-        color: var(--text);
-      }
-
-      .pill-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
       .tag {
         display: inline-flex;
         align-items: center;
@@ -692,96 +499,6 @@
         color: var(--gold);
         border-color: rgba(245, 222, 138, 0.28);
         background: var(--gold-dim);
-      }
-
-      .tag-rose {
-        color: var(--rose);
-        border-color: rgba(251, 113, 133, 0.28);
-        background: rgba(251, 113, 133, 0.1);
-      }
-
-      .mock-bubble {
-        padding: 13px 15px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid var(--border-subtle);
-        font-size: 13.5px;
-        color: var(--text-soft);
-      }
-
-      .mock-code {
-        margin: 0;
-        padding: 13px 15px;
-        border-radius: 11px;
-        background: #060910;
-        border: 1px solid var(--border-subtle);
-        font-family: var(--mono);
-        font-size: 12px;
-        line-height: 1.55;
-        color: var(--text-soft);
-        overflow-x: auto;
-      }
-
-      .diff-add {
-        color: #6ee7b7;
-      }
-
-      .diff-del {
-        color: #fda4af;
-      }
-
-      .diff-dim {
-        color: #64748b;
-      }
-
-      .council-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-      }
-
-      .council-card {
-        padding: 12px 13px;
-        border-radius: 11px;
-        background: rgba(255, 255, 255, 0.025);
-        border: 1px solid var(--border-subtle);
-        font-size: 12.5px;
-      }
-
-      .council-card strong {
-        display: block;
-        font-size: 12.5px;
-        color: var(--text);
-        margin-bottom: 4px;
-      }
-
-      .council-card p {
-        margin: 0;
-        color: var(--muted);
-        line-height: 1.45;
-      }
-
-      .mock-composer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 13px;
-        border-radius: 11px;
-        background: rgba(255, 255, 255, 0.025);
-        border: 1px solid var(--border);
-        font-size: 12.5px;
-        color: var(--muted);
-      }
-
-      .mock-send {
-        padding: 4px 10px;
-        border-radius: 7px;
-        background: var(--teal-dim);
-        color: var(--teal);
-        font-weight: 600;
-        font-size: 12px;
-        border: 1px solid rgba(94, 234, 212, 0.26);
       }
 
       /* Section Headings */
@@ -1111,25 +828,6 @@
         .stats {
           grid-template-columns: repeat(2, 1fr);
         }
-        .window-body {
-          grid-template-columns: 1fr;
-        }
-        .mock-sidebar {
-          border-right: none;
-          border-bottom: 1px solid var(--border-subtle);
-          flex-direction: row;
-          overflow-x: auto;
-          padding: 10px 12px;
-        }
-        .mock-group-label {
-          display: none;
-        }
-        .mock-thread {
-          flex-shrink: 0;
-        }
-        .council-grid {
-          grid-template-columns: 1fr;
-        }
       }
 
       @media (max-width: 680px) {
@@ -1162,12 +860,6 @@
         .install-tab {
           padding: 5px 8px;
           font-size: 11.8px;
-        }
-        .mock-main {
-          padding: 16px;
-        }
-        .window-url {
-          display: none;
         }
         section {
           padding: 36px 0;
@@ -1230,10 +922,11 @@
         </h1>
         <p class="subtitle">
           An <strong>unofficial, independent</strong> fork built on the great foundation of
-          <a href="https://github.com/pingdotgg/t3code">T3 Code</a> — stripped down to our embedded
-          <strong>Melis</strong> sandboxed Go harness, <strong>Pi</strong> (native RPC), and
-          <strong>Antigravity</strong> (ACP), with Git worktrees, Plan &amp; Code Council,
-          Sidechat, and direct LAN / WireGuard access.
+          <a href="https://github.com/pingdotgg/t3code">T3 Code</a> &mdash; supports
+          <strong>Pi</strong> (native RPC), <strong>Antigravity</strong> (ACP), and a minimal
+          <a href="https://github.com/microsoft/FreeHand">FreeHand</a>-inspired sandboxed harness
+          called <strong>melis</strong>, with Git worktrees, Plan &amp; Code Council, Sidechat,
+          and direct LAN / WireGuard access.
         </p>
 
         <div class="install-card">
@@ -1294,147 +987,6 @@
         </div>
       </section>
 
-      <!-- Interactive MelisCode Workspace Preview -->
-      <section class="showcase-section" aria-label="Interactive workspace preview">
-        <div class="showcase-controls" role="tablist" aria-label="Workspace preview tabs">
-          <button
-            class="showcase-tab"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            data-panel="sandbox"
-          >
-            Melis Sandbox
-          </button>
-          <button
-            class="showcase-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            data-panel="worktrees"
-          >
-            Worktrees &amp; Local Patches
-          </button>
-          <button
-            class="showcase-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            data-panel="council"
-          >
-            Plan &amp; Code Council
-          </button>
-        </div>
-
-        <div class="app-window">
-          <div class="window-chrome">
-            <div class="traffic-lights" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </div>
-            <div class="window-url">http://127.0.0.1:3772</div>
-            <div class="window-status">LAN / Localhost</div>
-          </div>
-
-          <div class="window-body">
-            <aside class="mock-sidebar" aria-label="Preview threads">
-              <div class="mock-group-label">Threads</div>
-              <div class="mock-thread active" data-sync="sandbox">
-                <span>Sandboxed refactor</span>
-                <span class="mock-thread-meta">melis</span>
-              </div>
-              <div class="mock-thread" data-sync="worktrees">
-                <span>feat/auth-worktree</span>
-                <span class="mock-thread-meta">pi</span>
-              </div>
-              <div class="mock-thread" data-sync="council">
-                <span>Schema migration review</span>
-                <span class="mock-thread-meta">council</span>
-              </div>
-            </aside>
-
-            <div class="mock-main">
-              <!-- Panel 1: Melis Sandbox -->
-              <div class="mock-panel active" id="panel-sandbox" role="tabpanel">
-                <div class="mock-topbar">
-                  <span class="mock-title">Sandboxed refactor &middot; Disposable run</span>
-                  <div class="pill-row">
-                    <span class="tag tag-teal">alpine-apk</span>
-                    <span class="tag tag-rose">network: off</span>
-                    <span class="tag tag-gold">overlayfs</span>
-                  </div>
-                </div>
-                <div class="mock-bubble">
-                  Running inside an ephemeral <strong>Melis</strong> sandbox profile with
-                  read-only host mounts, seccomp filtering, and zero outbound network access. Host
-                  files remain untouched until you collect outputs.
-                </div>
-                <pre class="mock-code"><span class="diff-dim">$ melis run --profile alpine-isolated --disposable --no-net</span>
-<span class="diff-add">+ Mounted OverlayFS copy-on-write workspace (/work)</span>
-<span class="diff-add">+ Applied seccomp-bpf + unshared user/net/pid namespaces</span>
-<span class="diff-add">+ go test -race ./...  PASS (14 packages, 0.8s)</span>
-<span class="diff-dim">Artifacts ready: 3 modified files · 0 host writes</span></pre>
-              </div>
-
-              <!-- Panel 2: Worktrees & Local Patches -->
-              <div class="mock-panel" id="panel-worktrees" role="tabpanel">
-                <div class="mock-topbar">
-                  <span class="mock-title">Isolated Git Worktree &middot; feat/auth-worktree</span>
-                  <div class="pill-row">
-                    <span class="tag tag-teal">worktree</span>
-                    <span class="tag">Copy .patch</span>
-                    <span class="tag tag-gold">Email patch</span>
-                  </div>
-                </div>
-                <div class="mock-bubble">
-                  Spin up dedicated Git worktrees per agent thread so multiple agents edit branches
-                  concurrently without stomping on your main checkout. Export clean diffs via Copy,
-                  Download, or Email <code>.patch</code> — no GitHub/GitLab API tokens required.
-                </div>
-                <pre class="mock-code"><span class="diff-dim">diff --git a/apps/server/src/auth.ts b/apps/server/src/auth.ts</span>
-<span class="diff-del">- const silentAfter = Duration.millis(2500);</span>
-<span class="diff-add">+ const silentAfter = Math.min(1000 + 5 * rttMs, 2500);</span>
-<span class="diff-dim">  return Duration.millis(silentAfter);</span></pre>
-              </div>
-
-              <!-- Panel 3: Plan & Code Council -->
-              <div class="mock-panel" id="panel-council" role="tabpanel">
-                <div class="mock-topbar">
-                  <span class="mock-title">Plan &amp; Code Council &middot; 3 Reviewers</span>
-                  <div class="pill-row">
-                    <span class="tag tag-teal">Sidechat</span>
-                    <span class="tag tag-gold">Context Handoff</span>
-                  </div>
-                </div>
-                <div class="council-grid">
-                  <div class="council-card">
-                    <strong>Melis (Go Harness)</strong>
-                    <p>Verified SQLite migration in disposable Debian sandbox; zero lock contention.</p>
-                  </div>
-                  <div class="council-card">
-                    <strong>Pi (Native RPC)</strong>
-                    <p>Flagged missing <code>json_valid</code> guard on damaged fork rows during prune.</p>
-                  </div>
-                  <div class="council-card">
-                    <strong>Antigravity (ACP)</strong>
-                    <p>Confirmed rollback safety and proposed compact index for subagent lookups.</p>
-                  </div>
-                </div>
-                <div class="mock-bubble">
-                  Use <strong>Sidechat</strong> to ask quick questions beside the active run, or
-                  trigger <strong>Context Handoff</strong> to carry distilled state into a fresh
-                  thread.
-                </div>
-              </div>
-
-              <div class="mock-composer">
-                <span>Ask Melis, Pi, or Antigravity&hellip;</span>
-                <span class="mock-send">Send &crarr;</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- Providers Section -->
       <section id="providers">
         <div class="section-head">
@@ -1455,17 +1007,18 @@
                   <path d="m9 12 2 2 4-4" />
                 </svg>
               </div>
-              <span class="tag tag-teal">Embedded Go</span>
+              <span class="tag tag-teal">Sandboxed Harness</span>
             </div>
-            <h3>Melis Sandbox Harness</h3>
+            <h3>melis (Go Agent Harness)</h3>
             <p>
-              Our standalone static Go coding-agent harness (<code>CGO_ENABLED=0</code>) bundled
-              right beside <code>meliscode</code> with granular sandbox profiles.
+              A minimal <a href="https://github.com/microsoft/FreeHand">FreeHand</a>-inspired
+              coding-agent harness written in static Go (<code>CGO_ENABLED=0</code>) that executes
+              agent turns inside an isolated sandbox.
             </p>
             <ul class="check-list">
-              <li>Linux bwrap / OverlayFS / seccomp &amp; macOS micro-VMs</li>
-              <li>Alpine <code>apk</code> &amp; Debian <code>apt</code> environments</li>
-              <li>Disposable runs with artifact collection &amp; network-off toggle</li>
+              <li>Runs inside Linux bwrap / OverlayFS / seccomp &amp; macOS micro-VMs</li>
+              <li>Configurable sandbox profiles with Alpine <code>apk</code> &amp; Debian <code>apt</code></li>
+              <li>Disposable sandbox runs with artifact collection &amp; network-off switch</li>
               <li>Pi-style OpenAI-compatible multi-provider config</li>
             </ul>
           </article>
@@ -1685,17 +1238,19 @@
                 <td>Providers</td>
                 <td>Codex, Claude Code, Cursor, Grok, OpenCode, Kiro, ACP Registry, Pi, AGY</td>
                 <td>
-                  <strong>Melis</strong> (embedded sandboxed Go harness), <strong>Pi</strong>
-                  (native RPC), and <strong>Antigravity</strong> (ACP)
+                  <strong>Pi</strong> (native RPC), <strong>Antigravity</strong> (ACP), and
+                  <strong>melis</strong> (a minimal
+                  <a href="https://github.com/microsoft/FreeHand">FreeHand</a>-inspired sandboxed
+                  Go harness)
                 </td>
               </tr>
               <tr>
                 <td>Sandboxing</td>
                 <td>Provider-managed</td>
                 <td>
-                  Built-in <strong>Melis</strong> profiles (Linux bwrap/OverlayFS/seccomp &amp;
-                  macOS micro-VMs, Alpine <code>apk</code> / Debian <code>apt</code>, disposable
-                  runs, network toggle)
+                  <strong>melis</strong> runs inside isolated sandbox profiles (Linux
+                  bwrap/OverlayFS/seccomp &amp; macOS micro-VMs, Alpine <code>apk</code> / Debian
+                  <code>apt</code>, disposable runs, network-off toggle)
                 </td>
               </tr>
               <tr>
@@ -1772,39 +1327,6 @@
           copyBtn.textContent = "Copy failed";
         }
       });
-
-      // Interactive workspace showcase tabs + sidebar sync
-      const showcaseTabs = Array.from(document.querySelectorAll(".showcase-tab"));
-      const mockThreads = Array.from(document.querySelectorAll(".mock-thread"));
-      const panels = {
-        sandbox: document.getElementById("panel-sandbox"),
-        worktrees: document.getElementById("panel-worktrees"),
-        council: document.getElementById("panel-council"),
-      };
-
-      function selectShowcase(key) {
-        for (const tab of showcaseTabs) {
-          tab.setAttribute("aria-selected", String(tab.dataset.panel === key));
-        }
-        for (const thread of mockThreads) {
-          thread.classList.toggle("active", thread.dataset.sync === key);
-        }
-        for (const [panelKey, el] of Object.entries(panels)) {
-          el?.classList.toggle("active", panelKey === key);
-        }
-      }
-
-      for (const tab of showcaseTabs) {
-        tab.addEventListener("click", () => {
-          if (tab.dataset.panel) selectShowcase(tab.dataset.panel);
-        });
-      }
-      for (const thread of mockThreads) {
-        thread.style.cursor = "pointer";
-        thread.addEventListener("click", () => {
-          if (thread.dataset.sync) selectShowcase(thread.dataset.sync);
-        });
-      }
     </script>
   </body>
 </html>
