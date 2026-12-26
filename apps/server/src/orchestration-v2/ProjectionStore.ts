@@ -8,6 +8,7 @@ import {
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { makeThreadFind } from "./ThreadFind.ts";
@@ -5853,13 +5854,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const getLimitRecoveryCandidates = Effect.fn("ProjectionStore.getLimitRecoveryCandidates")(
       function* (options: Parameters<ProjectionStoreV2Shape["getLimitRecoveryCandidates"]>[0]) {
         const rows = yield* sql<{
+          readonly thread_id: string;
           readonly payload_json: string;
           readonly run_id: string;
           readonly completed_at: string | null;
           readonly failure_payload_json: string;
           readonly last_error: string | null;
         }>`
-          SELECT t.payload_json, r.run_id, r.completed_at,
+          SELECT t.thread_id, t.payload_json, r.run_id, r.completed_at,
             item.payload_json AS failure_payload_json,
             (
               SELECT json_extract(session.payload_json, '$.lastError')
@@ -5953,8 +5955,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         `;
         const candidates: Array<ProjectionLimitRecoveryCandidate> = [];
         for (const row of rows) {
-          const thread = yield* decodeThreadPayload(row.payload_json);
-          const item = yield* decodeTurnItemPayload(row.failure_payload_json);
+          // One undecodable thread must not hide the others' limits, or stop the server from starting.
+          const decoded = yield* Effect.all([
+            decodeThreadPayload(row.payload_json),
+            decodeTurnItemPayload(row.failure_payload_json),
+          ]).pipe(
+            Effect.tapError((cause) =>
+              Effect.logWarning("Skipped an unreadable thread during usage-limit recovery", {
+                threadId: row.thread_id,
+                cause,
+              }),
+            ),
+            Effect.option,
+          );
+          if (Option.isNone(decoded)) continue;
+          const [thread, item] = decoded.value;
           const summary = threadErrorSummary(
             item.type === "error" ? item.failure : null,
             row.last_error,

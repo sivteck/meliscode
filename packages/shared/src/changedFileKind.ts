@@ -30,6 +30,9 @@ const GENERATED_FILES = new Set([
   "deno.lock",
   "flake.lock",
   "gemfile.lock",
+  "generated-uniwind-default-theme-variables.json",
+  "generated-uniwind-theme-names.json",
+  "generated-uniwind-themes.css",
   "go.sum",
   "go.work.sum",
   "gradle.lockfile",
@@ -46,15 +49,17 @@ const GENERATED_FILES = new Set([
   "podfile.lock",
   "poetry.lock",
   "pubspec.lock",
+  "uniwind-types.d.ts",
   "uv.lock",
   "yarn.lock",
 ]);
 const GENERATED_NAME =
   /(^zz_generated\.|\.generated\.|\.gen\.|\.(g|freezed)\.dart$|\.designer\.cs$|\.g(\.i)?\.cs$|\.pb\.(gw\.)?go$|\.sql\.go$|_templ\.go$|\.twirp\.go$|\.(pb|grpc)\.swift$|\.pb(grpc|enum|json|server)?\.dart$|_pb2(_grpc)?\.pyi?$|_pb\.(js|ts|d\.ts)$|\.pb\.(cc|h)$|\.min\.(js|css)$|\.([cm]?js|jsx|d\.[cm]?ts|css)\.map$)/i;
 const GENERATED_DIRS = new Set(["__generated__", "_generated", "generated"]);
-// The schema state Entity Framework and Drizzle Kit write beside each migration.
+// The schema state Entity Framework and Drizzle Kit write beside each migration, and the dump Rails
+// rewrites after one (`db/queue_schema.rb` for an extra database).
 const MIGRATION_SNAPSHOT_PATH =
-  /ContextModelSnapshot\.cs$|(^|\/)meta\/(?:\d{4,}_snapshot|_journal)\.json$|(^|\/)\d{14}_[^/]+\/snapshot\.json$/;
+  /ContextModelSnapshot\.cs$|(^|\/)meta\/(?:\d{4,}_snapshot|_journal)\.json$|(^|\/)\d{14}_[^/]+\/snapshot\.json$|(^|\/)db\/(?:\w+_)?(?:schema\.rb|structure\.sql)$/;
 
 const MOCK_NAME = /(\.snap$|\.(mocks?|fixtures?|stubs?|fakes?)\.[^.]+$)/i;
 // Case-sensitive after the prefix: `MockClock.ts` is a mock, `Mockup.ts` is not.
@@ -75,7 +80,7 @@ const MOCK_DIRS = new Set([
 const TEST_NAME =
   /(\.(test|spec|e2e|eval|stories)\.[^.]+$|\.(test|spec)-d\.[cm]?[jt]sx?$|\.cy\.[cm]?[jt]sx?$|_(tests?|spec)\.[^.]+$|^test_.+\.py$|^tests\.py$|^conftest\.py$|^(vitest|jest)\.setup\.[^.]+$)/i;
 // Case-sensitive: `FooTest.java` is a test class, `Latest.java` is not.
-const CLASS_TEST_NAME = /(Tests?|Spec)\.(java|kt|kts|scala|groovy|cs|php|swift|m)$/;
+const CLASS_TEST_NAME = /(Tests?|Spec)\.(java|kt|kts|scala|groovy|cs|vb|php|swift|m)$/;
 const TEST_DIRS = new Set([
   "__tests__",
   "__test__",
