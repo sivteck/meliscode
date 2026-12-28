@@ -31,7 +31,7 @@ export async function runCliCommand() {
       import("effect/cli"),
       import("../package.json", { with: { type: "json" } }),
     ]);
-    Command.run(Command.make("t3"), { version: packageJson.default.version }).pipe(
+    Command.run(Command.make("meliscode"), { version: packageJson.default.version }).pipe(
       Effect.provide(NodeServices.layer),
       NodeRuntime.runMain,
     );
