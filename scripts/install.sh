@@ -11,14 +11,14 @@
 #   --openrc / --no-openrc     Aliases for --service / --no-service (Alpine OpenRC)
 #
 # Environment:
-#   MELISCODE_VERSION          Exact release tag to install (default: v0.1.8)
+#   MELISCODE_VERSION          Exact release tag to install (default: v0.1.9)
 #   MELISCODE_HOME             MelisCode data directory (default: ~/.meliscode)
 #   MELISCODE_INSTALL_BIN_DIR  Where the `meliscode` command goes (default: ~/.local/bin)
 #   MELISCODE_SERVICE          1 to install/restart service, 0 to skip, ask (default) to prompt
 set -eu
 
 repo="sivteck/meliscode"
-default_version="v0.1.8"
+default_version="v0.1.9"
 tag="${MELISCODE_VERSION:-$default_version}"
 case "$tag" in
   v*) ;;
